@@ -1,0 +1,39 @@
+# 项目扩展由固定 DSH 源码启动，不修改其核心。
+- insert:
+    - id: project-analysis
+      name: './host.ts'
+    - id: tls-key-hunter
+      name: '../tls_key/host.ts'
+    - id: payload-rules
+      name: '../payload_rules/host.ts'
+    - id: preset-project-static
+      name: '@deepseek-ai/dsh-agent-preset'
+      config:
+        id: project-static
+        order: 0
+        plugins:
+          - id: persona
+            name: '@deepseek-ai/dsh-persona'
+            config:
+              prefix: '你是 Windows PE 分析智能体，按项目 Skill、已有证据优先调查通信及私有协议，每个样本开展动态分析，产出有证据支撑的 ATT&CK 映射及可追溯的 LOG 案例。'
+          - id: skill-filesystem
+            name: '@deepseek-ai/dsh-skill-filesystem'
+            config:
+              providerName: project-static
+              includeDefaultRoots: false
+              customSkillDirs:
+                - '../plugins/analysis/skills'
+          - id: tool-skill
+            name: '@deepseek-ai/dsh-tool-skill'
+          # 复用 Web 预设的隔离服务，避免长分析历史耗尽上下文。
+          - id: compaction
+            name: cordis:group
+            group: true
+            isolate:
+              compaction: true
+              toolResultPruner: true
+            config:
+              - id: tool-result-pruner
+                name: '@deepseek-ai/dsh-compaction-tool-result-pruner'
+              - id: compaction-basic
+                name: '@deepseek-ai/dsh-compaction-basic'

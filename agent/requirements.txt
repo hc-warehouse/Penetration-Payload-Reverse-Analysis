@@ -1,0 +1,10 @@
+yara-python==4.5.4
+flare-capa==9.4.0
+pyghidra==3.2.0
+JPype1==1.7.1
+pefile==2024.8.26
+flare-floss==3.1.1
+dnfile==0.18.0
+dncil==1.0.2
+pycryptodome==3.23.0
+frida==17.32.1

@@ -1,0 +1,980 @@
+{
+  "schema_version": 1,
+  "title": "渗透载荷逆向解析规则",
+  "updated": "2026-12-24",
+  "notice": "本页只展示已整理的规则与验证结论，不执行识别、提取或解密。Havoc 固定样本的应用层 Key/IV 与 TLS 1.3 会话密钥、Sliver 固定样本的 Go TLS 应用流量 secret 均已通过静态规则和只读内存验证；原 host_tls 的 Frida 方式仅作动态验证原型，不作为主机组件取钥规则。后续命令/消息解析、TLS 会话匹配、网络特征筛选和 AsyncRAT 等仍未完成。",
+  "tools": [
+    {
+      "id": "havoc",
+      "name": "Havoc",
+      "subtitle": "Havoc Demon / Windows x64",
+      "status": "固定样本的应用层 Key/IV 和 TLS 1.3 会话密钥静态规则均已通过只读内存验证；原 host_tls 仅作动态验证原型。",
+      "groups": [
+        {
+          "id": "identification",
+          "title": "载荷识别规则",
+          "items": [
+            {
+              "id": "havoc-yara",
+              "title": "Havoc Demon x64 候选 YARA 规则",
+              "tone": "candidate",
+              "status": "候选规则",
+              "description": "基于 Havoc Demon 调查样本形成的家族筛查规则：以 Demon 命令表为主特征，导出名、Spawn 路径和 AES S-Box 前缀作为旁证。",
+              "fields": [
+                {
+                  "name": "YARA 规则正文",
+                  "value": "import \"pe\"\n\nrule Havoc_Demon_x64_Command_Table\n{\n    meta:\n        description = \"Detects an x64 Havoc Demon command table with supporting stable features\"\n        author = \"Defensive research rule generated for the Havoc Demon investigation\"\n        date = \"2026-09-27\"\n        reference = \"https://github.com/HavocFramework/Havoc\"\n        scope = \"static file triage\"\n        confidence = \"high when command table and two supporting features are present\"\n\n    strings:\n        /* Ten ordered 16-byte entries from the beginning of the 22-entry table.\n           The 12 wildcards are padding plus a build-dependent handler pointer. */\n        $command_table = {\n            0B 00 00 00 [12]\n            64 00 00 00 [12]\n            15 00 00 00 [12]\n            10 10 00 00 [12]\n            0C 00 00 00 [12]\n            0F 00 00 00 [12]\n            14 00 00 00 [12]\n            01 20 00 00 [12]\n            03 20 00 00 [12]\n            C4 09 00 00\n        }\n\n        $export_name = \"demon.x64.exe\" ascii\n        $spawn64 = \"C:\\\\Windows\\\\System32\\\\notepad.exe\" wide\n        $spawn32 = \"C:\\\\Windows\\\\SysWOW64\\\\notepad.exe\" wide\n        $aes_sbox_prefix = {\n            63 7C 77 7B F2 6B 6F C5 30 01 67 2B FE D7 AB 76\n            CA 82 C9 7D FA 59 47 F0 AD D4 A2 AF 9C A4 72 C0\n        }\n\n    condition:\n        uint16(0) == 0x5A4D and\n        pe.is_pe and\n        pe.machine == pe.MACHINE_AMD64 and\n        $command_table and\n        2 of ($export_name, $spawn64, $spawn32, $aes_sbox_prefix)\n}"
+                },
+                {
+                  "name": "规则标识",
+                  "value": "Havoc_Demon_x64_Command_Table"
+                },
+                {
+                  "name": "对象",
+                  "value": "Windows PE64（AMD64）文件"
+                },
+                {
+                  "name": "主特征",
+                  "value": "22 项命令表的前 10 项连续 16 字节条目；填充与处理函数指针使用通配"
+                },
+                {
+                  "name": "辅助特征",
+                  "value": "四选二：demon.x64.exe 导出名字符串、x64/x86 Spawn 路径、AES S-Box 前缀"
+                },
+                {
+                  "name": "命中条件",
+                  "value": "MZ + PE + AMD64 + 命令表 + 至少两项辅助特征"
+                },
+                {
+                  "name": "版本依据",
+                  "value": "当前规则表达 Havoc 家族结构；已对固定样本 demon1.x64.exe 验证命中，但未绑定官方 Havoc 版本。"
+                },
+                {
+                  "name": "来源",
+                  "value": "research/research/havoc-demon/havoc_demon_defensive.yar（2026-09-27）"
+                },
+                {
+                  "name": "固定样本验证",
+                  "value": "2026-12-24 对 demon1.x64.exe 匹配成功；$command_table、$export_name、$spawn64、$spawn32、$aes_sbox_prefix 全部命中。"
+                },
+                {
+                  "name": "业务规则文件",
+                  "value": "agent/payload_rules/havoc_demon_defensive.yar（同步自 research/research/havoc-demon/havoc_demon_defensive.yar）"
+                }
+              ],
+              "limits": "基于单一样本的候选规则；命令编号重排、删除导出名或字符串、修改 Spawn 路径等可能绕过；不能单独用于阻断或 APT 归因。"
+            }
+          ]
+        },
+        {
+          "id": "network",
+          "title": "网络特征筛选方法",
+          "items": [
+            {
+              "id": "havoc-network-gap",
+              "title": "HTTPS 连接线索（未形成筛选方法）",
+              "tone": "missing",
+              "status": "未提取",
+              "description": "当前保留了测试连接与 TLS 栈线索，没有取得可按长度、方向、时间间隔执行的会话筛选方法。",
+              "fields": [
+                {
+                  "name": "测试观察",
+                  "value": "HTTPS；192.168.18.129:443；WinHTTP → Schannel；TLS 1.3 / AES-128-GCM-SHA256"
+                },
+                {
+                  "name": "运行时目标采集",
+                  "value": "Hook WinHttpConnect 与 WinHttpOpenRequest，记录主机、端口和 secure 标志"
+                },
+                {
+                  "name": "筛选方法",
+                  "value": "未提取；需另行基于受控会话统计报文长度、方向和时间间隔"
+                },
+                {
+                  "name": "使用边界",
+                  "value": "端口和 TLS 版本不能单独判定 Havoc，需要结合主机、进程和运行时间"
+                }
+              ],
+              "source": "agent/host_tls/hook.js；agent/host_tls/VERIFICATION.md；Havoc/Sliver 方法报告",
+              "limits": "尚未形成网络特征筛选规则；这里只记录已观察线索。"
+            }
+          ]
+        },
+        {
+          "id": "encryption",
+          "title": "加密流程说明",
+          "items": [
+            {
+              "id": "havoc-encryption-tls",
+              "title": "传输层：TLS 1.3（Schannel/BCrypt）",
+              "tone": "verified",
+              "status": "已实测",
+              "description": "Havoc Demon 通过 WinHTTP 建立 HTTPS，由 Windows Schannel 完成 TLS；本模块在 CNG/BCrypt 边界定位并验证 TLS traffic secret。",
+              "fields": [
+                {
+                  "name": "传输路径",
+                  "value": "WinHTTP → Schannel → bcrypt.dll"
+                },
+                {
+                  "name": "实测协议",
+                  "value": "TLS 1.3；AES-128-GCM-SHA256"
+                },
+                {
+                  "name": "密钥材料",
+                  "value": "32 字节 traffic secret；经 BCryptImportKey 的 KeyDataBlob 导入"
+                },
+                {
+                  "name": "导入关系",
+                  "value": "测试中 6 条地址 = 3 个 traffic secret 各导入 2 次"
+                },
+                {
+                  "name": "验证结果",
+                  "value": "6 条中 4 条解出应用记录（客户端/服务端方向），2 条当次无匹配记录"
+                },
+                {
+                  "name": "前提",
+                  "value": "Windows x64 PE EXE；HTTPS 可达且证书被系统信任"
+                }
+              ],
+              "source": "agent/host_tls/hook.js、pipeline.py、verify.py；agent/host_tls/VERIFICATION.md",
+              "limits": "当前验证范围为 TLS 1.3 / AES-GCM；TLS 1.2 未支持；traffic secret 不是最终 AES 工作密钥地址。"
+            },
+            {
+              "id": "havoc-encryption-app",
+              "title": "应用层：AES-256-CTR（两层叠加）",
+              "tone": "verified",
+              "status": "源码确认；已有抓包验证",
+              "description": "Havoc Demon 在 TLS 之外对通信包再做 AES-256-CTR；已用现有抓包从初始 POST 包体取得 Key/IV 并解出元数据明文。",
+              "fields": [
+                {
+                  "name": "算法",
+                  "value": "AES-256-CTR；AesCrypt.c 定义 AES_KEYLEN=32，AesXCryptBuffer 按 CTR 运算"
+                },
+                {
+                  "name": "密钥生成",
+                  "value": "Demon.c 112–122：初始化时随机生成 32 字节 Key 和 16 字节 IV"
+                },
+                {
+                  "name": "传递与保存",
+                  "value": "TLS 解密后的初始 HTTP POST 包体：偏移 20–51 为 32 字节 Key，偏移 52–67 为 16 字节 IV；进程内同一份值在 Config.AES.Key/IV"
+                },
+                {
+                  "name": "加密范围",
+                  "value": "Package.c 228–271、333–401：跳过 5 个 4 字节头部字段（初始化包再跳过 Key/IV）后对包体加密；每个包发送时都用 Key/IV 重新初始化 CTR"
+                },
+                {
+                  "name": "服务端方向",
+                  "value": "teamserver agent.go 29–178：每个任务写入 command ID、request ID、payload 长度（各 4 字节），有载荷时再以同一 Key/IV 做 AES-CTR 加密；当前抓包只有 0 长度 NoJob 响应"
+                },
+                {
+                  "name": "与 TLS 的关系",
+                  "value": "两层叠加；完整明文需要 TLS traffic secret 和应用层 Key/IV 两者"
+                },
+                {
+                  "name": "验证结果",
+                  "value": "现有证据 demon1.x64_20261220_190813_effd6b28：初始 POST 的 412 字节包体经 TLS 解密后，按上述偏移取出 Key/IV 并解出初始元数据明文"
+                }
+              ],
+              "source": "Havoc 源码 payloads/Demon/src/Demon.c、core/Package.c；teamserver/pkg/agent/agent.go；agent/data/host_tls/demon1.x64_20261220_190813_effd6b28",
+              "limits": "TLS 解密后的初始元数据已验证；带载荷的后续命令/响应未在本次抓包中出现，尚未验证；服务端响应格式来自源码。"
+            }
+          ]
+        },
+        {
+          "id": "extraction",
+          "title": "解密材料保存位置与提取规则",
+          "items": [
+            {
+              "id": "havoc-extraction-tls-static",
+              "title": "TLS 会话密钥（静态内存扫描规则）",
+              "tone": "verified",
+              "status": "已验证（只读 KDBM 扫描 + TLS AEAD）",
+              "description": "不 Hook、不注入；主机组件在已通过主模块 SHA-256 校验的 Havoc 进程内，按 BCRYPT_KEY_DATA_BLOB 结构只读扫描 KDBM 候选，再由中心用捕获的 TLS 记录做 AEAD 验证。该路已在 C2 运行期间通过现场验证。",
+              "fields": [
+                {
+                  "name": "规则类型",
+                  "value": "只读进程内存结构扫描（不依赖 Frida、Hook、注入或行为观察）"
+                },
+                {
+                  "name": "BCRYPT_KEY_DATA_BLOB 解析",
+                  "value": "魔数 KDBM；12 字节头；偏移 8 为 keyDataSize；偏移 12 为 4 字节大端算法名长度；算法名 UTF-16LE；key 地址 = 12 + 4 + 名称长度；key 长度 = keyDataSize - 4 - 名称长度"
+                },
+                {
+                  "name": "扫描和候选",
+                  "value": "只扫描通过主模块 SHA-256 校验的 Havoc 进程可读私有内存；保留 32/48 字节 key 候选"
+                },
+                {
+                  "name": "候选验证",
+                  "value": "候选本身不等于成功；中心在相同主机、已验证进程和时间窗口内，对 TLS 记录做 AEAD 试解密，唯一通过才确认。2026-12-24 现场验证已按此方式匹配到两个方向的候选。"
+                },
+                {
+                  "name": "当前状态",
+                  "value": "已验证：只读 KDBM 扫描取得 3 个候选，其中 2 个分别通过 server→client、client→server 应用记录的 AEAD 验证（TLS_AES_128_GCM_SHA256）；第 3 个候选未匹配本组记录"
+                },
+                {
+                  "name": "TLS 材料来源",
+                  "value": "Windows Schannel/CNG 在进程内生成，不在 Demon 的静态结构中；不能像应用层 Key/IV 那样用固定偏移直接取得"
+                },
+                {
+                  "name": "验证记录",
+                  "value": "2026-12-24 在 Havoc C2 运行期间，使用只读 KDBM 内存扫描和被动 TLS 1.3 抓包验证；没有使用 Frida、Hook 或注入。"
+                }
+              ],
+              "source": "Windows BCRYPT_KEY_DATA_BLOB 结构；Havoc 固定样本静态分析；2026-12-24 规则整理",
+              "limits": "未采集 client_random，中心通过 AEAD 试解密匹配；后续命令与返回解析、主机组件接入尚未完成。"
+            },
+            {
+              "id": "havoc-extraction-app-memory",
+              "title": "应用层 AES Key/IV（静态指针链，进程内存）",
+              "tone": "verified",
+              "status": "已通过只读内存验证",
+              "description": "主机组件不依赖 Frida：先校验主模块 SHA-256，再按 Instance 全局指针和 INSTANCE.Config.AES 偏移，从进程内存只读取得 32 字节 Key 和 16 字节 IV。",
+              "fields": [
+                {
+                  "name": "固定样本",
+                  "value": "demon1.x64.exe；SHA-256 7406705AF7B8A0EFB3622BB45DF983D7FFC02E4C0589BD1FD732BE58B6359CAB；x64 MinGW 构建"
+                },
+                {
+                  "name": "Instance 定位",
+                  "value": "主模块 .data RVA 0x26418 保存 PINSTANCE Instance；读 8 字节得到指向栈上 INSTANCE 的指针"
+                },
+                {
+                  "name": "Key 读取",
+                  "value": "Instance + 0x120 读 8 字节 Key 指针，再从该地址读取 32 字节"
+                },
+                {
+                  "name": "IV 读取",
+                  "value": "Instance + 0x128 读 8 字节 IV 指针，再从该地址读取 16 字节"
+                },
+                {
+                  "name": "静态依据",
+                  "value": "COFF 符号表给出 Instance 位于 .data RVA 0x26418；PackageTransmitNow、PackageTransmitAll、TransportInit 等处的 AesInit 调用使用 Instance + 0x120/0x128；DemonMain 将 Instance 指向栈上 INSTANCE"
+                },
+                {
+                  "name": "验证结果",
+                  "value": "2026-12-24 通过多次只读内存验证；指针链取得 Key/IV；Key/IV 与同一进程初始元数据包缓冲偏移 20–51、52–67 一致；使用该 Key/IV 的 AES-256-CTR 能解密偏移 68 之后内容并以包头部 AgentID 开始。未使用 Frida/Hook/注入"
+                },
+                {
+                  "name": "规则和验证脚本",
+                  "value": "agent/payload_rules/havoc_static_rules.json；agent/payload_rules/verify_havoc_static.py"
+                },
+                {
+                  "name": "版本与加载条件",
+                  "value": "仅对该 SHA-256 的独立 x64 PE 主模块有效；不同构建或加载方式需重新静态分析得出新偏移"
+                }
+              ],
+              "source": "agent/payload_rules/havoc_static_rules.json；Havoc 源码 payloads/Demon/src/Demon.c、include/Demon.h、core/Package.c；demon1.x64.exe 静态分析与 2026-12-24 只读内存验证",
+              "limits": "不适用于注入到其他进程的镜像或 shellcode；其他构建、编译参数或加载方式可能改变 RVA 和结构偏移。TLS traffic secret 不在这条指针链上，需使用单独的 KDBM 扫描规则。"
+            },
+            {
+              "id": "havoc-extraction-app",
+              "title": "应用层 AES Key/IV（初始元数据路径）",
+              "tone": "verified",
+              "status": "已有抓包验证",
+              "description": "先完成 TLS 解密，在初始化 HTTP POST 包体中读取应用层 Key/IV；当前已验证该路径能取得材料并解密元数据。",
+              "fields": [
+                {
+                  "name": "所在位置",
+                  "value": "初始 HTTP POST 的包体（即 HTTP body）偏移 20–51 为 32 字节 AES Key，偏移 52–67 为 16 字节 IV；偏移 68 起是应用层 AES-CTR 加密的元数据"
+                },
+                {
+                  "name": "初始包识别",
+                  "value": "包体偏移 4 为 magic 0xDEADBEEF，偏移 12 的 command ID 为 0x63（初始化），偏移 16 的 request ID 为 0；当前样本 HTTP body 为 412 字节"
+                },
+                {
+                  "name": "提取方式",
+                  "value": "先解密 TLS 1.3 记录并去除 TLS inner content type，按 HTTP Content-Length 重组请求；取初始 POST 的 body 后读取上述偏移"
+                },
+                {
+                  "name": "进程内存位置",
+                  "value": "同一组 Key/IV 位于 Instance->Config.AES.Key/IV；已通过静态指针链只读读取，见“应用层 AES Key/IV（静态指针链，进程内存）”。"
+                },
+                {
+                  "name": "适用范围",
+                  "value": "x64 Havoc Demon；必须捕获或观察到初始化请求；同一载荷实例期间复用同一组 Key/IV"
+                },
+                {
+                  "name": "会话关联",
+                  "value": "包体偏移 8 的 AgentID 可标识载荷实例；TLS 连接与会话的精确对应仍需额外采集 client_random 或其他连接标识"
+                }
+              ],
+              "source": "Havoc 源码 payloads/Demon/src/Demon.c、core/Package.c；2026-12-22 对 agent/data/host_tls/demon1.x64_20261220_190813_effd6b28 的验证",
+              "limits": "仅验证了初始元数据路径；主机组件自动提取和会话匹配尚未完成。"
+            },
+            {
+              "id": "havoc-extraction-tls",
+              "title": "TLS 会话密钥（Frida 动态验证原型）",
+              "tone": "candidate",
+              "status": "动态验证原型（不作组件规则）",
+              "description": "在 Win11 宿主机通过 Frida spawn 和 Hook 截获调用栈含 schannel.dll 的 BCrypt 密钥导入/派生。该方式属于动态插桩，只用于验证加密流程和生成历史证据，不能作为主机组件按静态规则只读内存的取钥实现。",
+              "fields": [
+                {
+                  "name": "Hook 点",
+                  "value": "BCryptImportKey（仅 KeyDataBlob）、BCryptGenerateSymmetricKey、BCryptDeriveKey"
+                },
+                {
+                  "name": "KeyDataBlob 解析",
+                  "value": "12 字节头 + 4 字节名称长度 + UTF-16 算法名 + key data；按名称长度计算 key 数据地址"
+                },
+                {
+                  "name": "验证记录",
+                  "value": "Hook BCryptEncrypt/BCryptDecrypt，读取 nonce、AAD、tag 和密文"
+                },
+                {
+                  "name": "目标线索",
+                  "value": "Hook WinHttpConnect/WinHttpOpenRequest，记录主机、端口、secure 标志"
+                },
+                {
+                  "name": "输出",
+                  "value": "result.json、evidence.json、frida_messages.jsonl；页面显示地址与验证结果"
+                },
+                {
+                  "name": "适用边界",
+                  "value": "仅作动态验证参考；主机组件不得依赖 Frida、Hook、注入或运行观察取钥"
+                }
+              ],
+              "source": "agent/host_tls/hook.js、pipeline.py、agent/config.py",
+              "limits": "依赖 Frida/Hook/注入和运行观察，取得密钥材料的方式不符合当前主机组件取钥约束。仅保留为逆向验证证据；地址仅本次进程运行有效，evidence.json 含密钥材料和 TLS 密文。"
+            }
+          ]
+        },
+        {
+          "id": "decryption",
+          "title": "解密方法及适用条件",
+          "items": [
+            {
+              "id": "havoc-decryption-flow",
+              "title": "Havoc 完整两层解密流程",
+              "tone": "verified",
+              "status": "已验证到初始元数据；两层静态取钥已实测",
+              "description": "现有抓包已跑通 TLS 1.3 与应用层 AES-256-CTR 两级解密，输出初始元数据明文；后续命令与返回解析尚未验证。",
+              "fields": [
+                {
+                  "name": "步骤 1：TLS 材料",
+                  "value": "应用层 Key/IV 使用静态指针链取自 Instance->Config.AES；TLS 1.3 traffic secret 的静态规则为 KDBM 内存扫描加中心 AEAD 验证，并已在 C2 运行期间实测通过。历史抓包验证使用过 host_tls 动态原型，该原型不作为主机组件取钥规则。"
+                },
+                {
+                  "name": "组件取钥方式",
+                  "value": "应用层 Key/IV 按 Instance 静态指针链只读；TLS 按 KDBM 内存扫描生成候选，由中心验证；不使用 Frida、Hook 或注入"
+                },
+                {
+                  "name": "步骤 2：TLS 解密",
+                  "value": "用 traffic secret 派生 AES key，按捕获的 nonce/AAD/tag 解 TLS 记录；去掉末尾 1 字节 inner content type（应用数据为 0x17），按 HTTP Content-Length 重组请求"
+                },
+                {
+                  "name": "步骤 3：Havoc 包识别",
+                  "value": "初始请求是 POST /，当前样本 HTTP body 为 412 字节；头部 20 字节含 size、magic 0xDEADBEEF、AgentID、command 0x63、requestID"
+                },
+                {
+                  "name": "步骤 4：应用层材料",
+                  "value": "HTTP body 偏移 20–51 读取 32 字节 AES Key，偏移 52–67 读取 16 字节 IV"
+                },
+                {
+                  "name": "步骤 5：应用层解密",
+                  "value": "从偏移 68 起以 AES-256-CTR 解密（每个包重新初始化 CTR），已得到初始元数据明文"
+                },
+                {
+                  "name": "步骤 6：后续消息",
+                  "value": "普通客户端包跳过 20 字节头部后用同一 Key/IV 解密；服务端按 command/request/size 加可选加密 payload 解析（源码确认，带载荷样本未验证）"
+                },
+                {
+                  "name": "已验证输出",
+                  "value": "初始元数据字段：AgentID、主机名、用户名、进程路径、系统信息等"
+                },
+                {
+                  "name": "仍需补齐",
+                  "value": "client_random 或中心会话匹配、带任务流量解析、主机组件自动执行"
+                }
+              ],
+              "source": "agent/data/host_tls/demon1.x64_20261220_190813_effd6b28（24 条 TLS 记录）；Havoc 源码 Demon.c、core/Package.c、teamserver/pkg/agent/agent.go；2026-12-22 本地验证",
+              "limits": "验证止于初始元数据明文；两层静态取钥规则已实测；不能把完整命令还原、主机组件自动化或中心镜像流量匹配视为完成。"
+            },
+            {
+              "id": "havoc-decryption-tls",
+              "title": "TLS 1.3 traffic secret 验证解密",
+              "tone": "verified",
+              "status": "已实现",
+              "description": "对当次捕获的 TLS 记录，用地址处的 traffic secret 派生 key/IV 并执行 AES-GCM 解密验证。",
+              "fields": [
+                {
+                  "name": "派生",
+                  "value": "HKDF-Expand-Label(secret, 'key', ...)；Schannel 路径直接使用捕获的 nonce/AAD/tag"
+                },
+                {
+                  "name": "算法",
+                  "value": "AES-GCM；key 长度尝试 16/32 字节"
+                },
+                {
+                  "name": "成功判定",
+                  "value": "AEAD tag 校验通过；失败不直接判定密钥错误"
+                },
+                {
+                  "name": "输出",
+                  "value": "方向、匹配记录数、明文预览（最多 160 字节）"
+                },
+                {
+                  "name": "适用条件",
+                  "value": "TLS 1.3；本次运行已保存 evidence.json；进程退出后仍可用证据验证"
+                }
+              ],
+              "source": "agent/host_tls/verify.py；agent/host_tls/VERIFICATION.md",
+              "limits": "不支持 TLS 1.2；本项只验证 TLS 层；应用层解密和完整两层流程见同组其他项；明文预览不是完整协议解析。"
+            },
+            {
+              "id": "havoc-decryption-app",
+              "title": "应用层 AES-256-CTR 解密",
+              "tone": "verified",
+              "status": "已有抓包验证（初始元数据）",
+              "description": "取得 Key/IV 后按包结构跳过头部，用 AES-256-CTR 解密包体；已用现有抓包还原初始元数据。",
+              "fields": [
+                {
+                  "name": "算法",
+                  "value": "AES-256-CTR；32 字节 Key、16 字节 IV；每个包都用同一组 Key/IV 重新初始化 CTR"
+                },
+                {
+                  "name": "客户端包结构",
+                  "value": "20 字节头部：size、magic 0xDEADBEEF、AgentID、command、requestID；普通包从偏移 20 开始是加密包体，初始化包从偏移 68 开始"
+                },
+                {
+                  "name": "服务端包结构",
+                  "value": "源码：每个任务为 command ID、request ID、payload 长度（各 4 字节），长度大于 0 时后接 AES-CTR 加密的 payload；当前抓包只有 0 长度 NoJob"
+                },
+                {
+                  "name": "已验证",
+                  "value": "初始 POST 包体的偏移 68–411 用取出的 Key/IV 解出 344 字节元数据明文"
+                },
+                {
+                  "name": "尚未验证",
+                  "value": "带实际任务载荷的后续命令/响应未出现在本次抓包中，尚未完成消息级解析"
+                }
+              ],
+              "source": "Havoc 源码 payloads/Demon/src/core/Package.c；teamserver/pkg/agent/agent.go；agent/data/host_tls/demon1.x64_20261220_190813_effd6b28",
+              "limits": "验证范围是初始元数据；命令/返回与实际载荷的应用层解密尚未实测；不是中心拦截流量的生产实现。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sliver",
+      "name": "Sliver",
+      "subtitle": "Sliver / Windows amd64 / Go",
+      "status": "固定样本的 Go tls.Conn 静态结构扫描规则已通过只读内存和被动 TLS 抓包验证；原 host_tls Frida 方式仅作动态验证原型；仅支持未 Garble 的 debug/skip-symbols 构建。",
+      "groups": [
+        {
+          "id": "identification",
+          "title": "载荷识别规则",
+          "items": [
+            {
+              "id": "sliver-detect",
+              "title": "Go/Sliver 载荷检测条件",
+              "tone": "implemented",
+              "status": "已实现（引擎判定）",
+              "description": "host_tls 以三个字符串或符号标记之一判断是否走 Go TLS 引擎；这不是完整的固定版本识别规则。",
+              "fields": [
+                {
+                  "name": "Go buildinfo",
+                  "value": "文件包含 \\xff Go buildinf:"
+                },
+                {
+                  "name": "Sliver 模块标记",
+                  "value": "文件包含 github.com/bishopfox/sliver"
+                },
+                {
+                  "name": "TLS 符号",
+                  "value": "文件包含 crypto/tls.(*Config).writeKeyLog"
+                },
+                {
+                  "name": "判定规则",
+                  "value": "任一命中即进入 go_tls 引擎；否则走 Windows Schannel 引擎"
+                },
+                {
+                  "name": "文件限制",
+                  "value": "入口只接受 64 位 Windows PE EXE"
+                },
+                {
+                  "name": "版本识别",
+                  "value": "固定样本以 SHA-256 确认；buildinfo 给出 go1.27.3 和模块 github.com/bishopfox/sliver (devel)，不包含 VCS revision。当前仅支持未 Garble 的 debug/skip-symbols 构建。"
+                },
+                {
+                  "name": "固定样本",
+                  "value": "sliver_https.exe；SHA-256 850604A9FAC78242D1B894A9D2E88C62F7325DE2F695A8B45DAF93341CB4601C；Go 1.27.3；x64 PE"
+                },
+                {
+                  "name": "固定样本验证",
+                  "value": "2026-12-24 匹配 YARA Sliver_Implant_Go_Windows_x64；Go buildinfo、Sliver implant 包路径和 TLS 符号均存在。"
+                },
+                {
+                  "name": "业务规则文件",
+                  "value": "agent/payload_rules/sliver_implant_go.yar"
+                }
+              ],
+              "source": "agent/host_tls/go_tls.py:17-19, 82-104；agent/host_tls/pipeline.py",
+              "limits": "条件用于引擎选择和家族识别；固定样本还需校验 SHA-256。默认 Garble release 会移除或混淆这些信息；不能单独证明固定版本。"
+            },
+            {
+              "id": "sliver-yara",
+              "title": "Sliver Windows x64 Go 载荷候选 YARA 规则",
+              "tone": "candidate",
+              "status": "候选规则（固定样本命中）",
+              "description": "基于 Sliver Windows x64 Go 植入体的静态特征：Go buildinfo、Sliver implant 包路径，以及 Go TLS 符号作为旁证。",
+              "fields": [
+                {
+                  "name": "YARA 规则正文",
+                  "value": "import \"pe\"\n\nrule Sliver_Implant_Go_Windows_x64\n{\n    meta:\n        description = \"Detects Windows x64 Go Sliver implant binaries\"\n        author = \"Defensive research rule generated for the Sliver implant investigation\"\n        date = \"2026-12-24\"\n        reference = \"https://github.com/BishopFox/sliver\"\n        scope = \"static file triage\"\n        confidence = \"family candidate; fixed samples should also be checked by SHA-256\"\n\n    strings:\n        $go_buildinfo = { FF 20 47 6F 20 62 75 69 6C 64 69 6E 66 3A }\n        $sliver_implant = \"github.com/bishopfox/sliver/implant/sliver\" ascii\n        $tls_keylog = \"crypto/tls.(*Config).writeKeyLog\" ascii\n        $tls_conn_write = \"crypto/tls.(*Conn).Write\" ascii\n\n    condition:\n        uint16(0) == 0x5A4D and\n        pe.is_pe and\n        pe.machine == pe.MACHINE_AMD64 and\n        $go_buildinfo and\n        $sliver_implant and\n        1 of ($tls_keylog, $tls_conn_write)\n}"
+                },
+                {
+                  "name": "规则标识",
+                  "value": "Sliver_Implant_Go_Windows_x64"
+                },
+                {
+                  "name": "对象",
+                  "value": "Windows PE64（AMD64）Go Sliver 植入体"
+                },
+                {
+                  "name": "主特征",
+                  "value": "Go buildinfo 魔数 + github.com/bishopfox/sliver/implant/sliver 包路径"
+                },
+                {
+                  "name": "辅助特征",
+                  "value": "crypto/tls.(*Config).writeKeyLog 或 crypto/tls.(*Conn).Write 符号至少一项"
+                },
+                {
+                  "name": "固定样本验证",
+                  "value": "2026-12-24 对 sliver_https.exe 匹配成功；对 demon1.x64.exe 和 notepad.exe 未匹配。"
+                },
+                {
+                  "name": "版本依据",
+                  "value": "规则表达工具家族结构；固定样本以 SHA-256 和 Go 1.27.3 确认，不能仅凭 YARA 断言具体版本。"
+                },
+                {
+                  "name": "来源",
+                  "value": "agent/payload_rules/sliver_implant_go.yar；项目内部调查规则"
+                }
+              ],
+              "limits": "家族候选规则；Garble 构建、符号移除或包路径变化可能绕过；不能单独证明固定版本或用于归因。"
+            }
+          ]
+        },
+        {
+          "id": "network",
+          "title": "网络特征筛选方法",
+          "items": [
+            {
+              "id": "sliver-c2",
+              "title": "C2 端点提取（网络筛选方法未提取）",
+              "tone": "implemented",
+              "status": "部分实现",
+              "description": "从 Go 二进制字符串中提取 C2 端点并映射端口；尚未建立按长度、方向、时间间隔的会话筛选方法。",
+              "fields": [
+                {
+                  "name": "匹配",
+                  "value": "(?:https?|mtls)://host[:port]"
+                },
+                {
+                  "name": "端口映射",
+                  "value": "显式端口优先；缺省时 https=443、http=80、mtls=8888"
+                },
+                {
+                  "name": "过滤",
+                  "value": "无显式端口时排除 go.dev/golang.org/protobuf.dev/google.com，要求域名包含点或为 localhost"
+                },
+                {
+                  "name": "上限",
+                  "value": "最多 64 个候选；带端口优先返回最多 20 个"
+                },
+                {
+                  "name": "实测",
+                  "value": "https://192.168.18.129:8443 → C2 端口 8443"
+                },
+                {
+                  "name": "筛选方法",
+                  "value": "未提取"
+                }
+              ],
+              "source": "agent/host_tls/go_tls.py:28-79, 107-120；agent/host_tls/VERIFICATION.md",
+              "limits": "静态端点提取不是流量筛选；Garble 后字符串可能不可用。"
+            }
+          ]
+        },
+        {
+          "id": "encryption",
+          "title": "加密流程说明",
+          "items": [
+            {
+              "id": "sliver-encryption-tls",
+              "title": "传输层：TLS 1.3（Go crypto/tls）",
+              "tone": "verified",
+              "status": "已实测",
+              "description": "Sliver 默认 HTTPS/mTLS 走 Go crypto/tls；每个连接通常产生 4 个 traffic secret，writeKeyLog 提供角色标签。",
+              "fields": [
+                {
+                  "name": "传输",
+                  "value": "HTTPS（Go driver）与 mTLS 使用 Go crypto/tls；driver=wininet 才走 Windows Schannel；HTTP、WireGuard、DNS、TCP pivot 不产生 TLS 密钥"
+                },
+                {
+                  "name": "实测",
+                  "value": "目标 https://192.168.18.129:8443；TLS 1.3；AES-128-GCM-SHA256"
+                },
+                {
+                  "name": "密钥标签",
+                  "value": "CLIENT_HANDSHAKE_TRAFFIC_SECRET、SERVER_HANDSHAKE_TRAFFIC_SECRET、CLIENT_TRAFFIC_SECRET_0、SERVER_TRAFFIC_SECRET_0"
+                },
+                {
+                  "name": "密钥身份",
+                  "value": "label 给出角色；client_random 区分连接"
+                },
+                {
+                  "name": "构建限制",
+                  "value": "当前仅支持未 Garble 的 --debug / --skip-symbols 载荷"
+                },
+                {
+                  "name": "静态取钥范围",
+                  "value": "固定样本的静态结构扫描可取得每个存续 tls.Conn 的两个当前应用流量 secret；握手 traffic secret 只在握手期间短暂存在，不由 tls.Conn 保留。"
+                }
+              ],
+              "source": "agent/host_tls/go_hook.js；Sliver 源码 commit 42770b9b4fd47f2ad988cbcab95b3d3b4eb2b819；agent/host_tls/VERIFICATION.md",
+              "limits": "默认 Garble release 无法按符号定位；TLS 1.2 未验证；HTTPS 轮询会新建多个连接；本轮实测的是 HTTPS Go 驱动。"
+            },
+            {
+              "id": "sliver-encryption-app",
+              "title": "应用层消息结构与操作映射",
+              "tone": "missing",
+              "status": "未提取",
+              "description": "Sliver 应用层消息格式、命令映射和解析规则尚未整理；当前只覆盖 TLS 1.3 会话密钥定位与验证。",
+              "fields": [
+                {
+                  "name": "当前覆盖",
+                  "value": "TLS 1.3 traffic secret、client_random、label 和记录密文"
+                },
+                {
+                  "name": "尚未覆盖",
+                  "value": "协议消息定界、字段结构、操作类型与请求响应关联"
+                }
+              ],
+              "source": "agent/host_tls 当前实现",
+              "limits": "尚无应用层解析规则。"
+            }
+          ]
+        },
+        {
+          "id": "extraction",
+          "title": "解密材料保存位置与提取规则",
+          "items": [
+            {
+              "id": "sliver-extraction-tls-static",
+              "title": "Go TLS 应用流量 secret（静态结构扫描）",
+              "tone": "verified",
+              "status": "已验证（只读内存 + TLS AEAD）",
+              "description": "不 Hook、不注入；主机组件在已通过主模块 SHA-256 校验的 Sliver 进程内，按 Go 1.27.3 tls.Conn 结构扫描存续连接，读取 in/out 两个 trafficSecret 切片，由中心用捕获的 TLS 1.3 记录做 AEAD 验证。",
+              "fields": [
+                {
+                  "name": "规则类型",
+                  "value": "只读进程内存结构扫描（不依赖 Frida、Hook、注入或行为观察）"
+                },
+                {
+                  "name": "固定样本",
+                  "value": "sliver_https.exe；SHA-256 850604A9FAC78242D1B894A9D2E88C62F7325DE2F695A8B45DAF93341CB4601C；Go 1.27.3"
+                },
+                {
+                  "name": "Go tls.Conn 结构",
+                  "value": "Conn 大小 896 字节；isClient 偏移 16（bool=1）；isHandshakeComplete 偏移 40（atomic.Bool，4 字节=1）；version 偏移 72（uint16=0x0304）；cipherSuite 偏移 100（uint16∈{0x1301,0x1302,0x1303}）；in halfConn 偏移 392、out halfConn 偏移 544，各 152 字节；trafficSecret 切片在每个 halfConn 偏移 128，故 Conn+520 与 Conn+672 各有一个 trafficSecret 切片"
+                },
+                {
+                  "name": "扫描条件",
+                  "value": "查找间距 152 字节、长度同为 32 或 48 的一对 Go 切片头；校验 isClient、isHandshakeComplete、version、cipherSuite 后将切片指针指向的字节作为候选；只扫描已通过主模块 SHA-256 校验的进程私有可读内存"
+                },
+                {
+                  "name": "方向映射",
+                  "value": "out.trafficSecret 对应 client→server；in.trafficSecret 对应 server→client"
+                },
+                {
+                  "name": "验证结果",
+                  "value": "2026-12-24 在 Sliver C2 运行期间只读扫描到 2 个存续 tls.Conn 对象，共 4 个 traffic secret 全部通过对应 TLS 1.3 记录的 AEAD 校验；cipher suite 0x1301；解密明文包含 HTTP/1.1 POST/GET 和 202/204 响应；未使用 Frida、Hook 或注入"
+                },
+                {
+                  "name": "规则数据",
+                  "value": "agent/payload_rules/sliver_static_rules.json"
+                }
+              ],
+              "source": "agent/payload_rules/sliver_static_rules.json；sliver_https.exe 的 Go 1.27.3 DWARF 类型信息；2026-12-24 固定样本静态分析与现场验证",
+              "limits": "只提取当前 tls.Conn 保留的应用流量 secret；handshake traffic secret 不在 tls.Conn 中留存。结构偏移与 Go 版本绑定；其他构建需重新静态分析。未采集 client_random，中心采用 AEAD 试解密匹配。"
+            },
+            {
+              "id": "sliver-extraction-tls",
+              "title": "Go TLS traffic secret 采集（Frida 动态验证原型）",
+              "tone": "candidate",
+              "status": "动态验证原型（不作组件规则）",
+              "description": "用 rabin2 解析 Go 符号 RVA，通过 Frida Hook writeKeyLog 取得 secret 地址、label、client_random，并 Hook 记录层函数抓取 TLS 密文。该方式依赖 Frida 和运行观察，只作验证参考。",
+              "fields": [
+                {
+                  "name": "符号解析",
+                  "value": "writeKeyLog、Conn.write、halfConn.decrypt；rabin2 -s -j；vaddr - ImageBase 得到 RVA"
+                },
+                {
+                  "name": "writeKeyLog 参数",
+                  "value": "rbx=label 指针、rcx=label 长度、rdi=client_random 指针、rsi=长度、r9=secret 指针、r10=secret 长度"
+                },
+                {
+                  "name": "材料字段",
+                  "value": "address、size、label、direction、client_random_hex、secret_hex"
+                },
+                {
+                  "name": "记录采集",
+                  "value": "Conn.write 记录客户端→服务端；halfConn.decrypt 记录服务端→客户端；仅保存 TLS 1.3 application_data(23)"
+                },
+                {
+                  "name": "限流参数",
+                  "value": "HOST_TLS_GO_MAX_RECORDS=128；单条记录 ≤17000 字节；序号搜索上限 HOST_TLS_GO_MAX_SEQUENCE=256"
+                },
+                {
+                  "name": "触发条件",
+                  "value": "Windows amd64；Go 符号可读；进程启动前注入"
+                }
+              ],
+              "source": "agent/host_tls/go_tls.py、go_hook.js、agent/config.py",
+              "limits": "依赖 Frida/Hook/注入和运行观察，取得密钥材料的方式不符合当前主机组件取钥约束。默认 Garble release 不支持；多连接时部分密钥可能缺对应记录。"
+            }
+          ]
+        },
+        {
+          "id": "decryption",
+          "title": "解密方法及适用条件",
+          "items": [
+            {
+              "id": "sliver-decryption-tls",
+              "title": "TLS 1.3 traffic secret 验证解密",
+              "tone": "verified",
+              "status": "已实现",
+              "description": "由 traffic secret 派生 key/IV，按方向匹配记录并尝试 AES-GCM 或 ChaCha20-Poly1305 解密验证。",
+              "fields": [
+                {
+                  "name": "派生",
+                  "value": "HKDF-Expand-Label(secret, 'key'/'iv')；记录序号参与 nonce 末尾异或"
+                },
+                {
+                  "name": "支持的 secret 长度",
+                  "value": "32 → AES-128-GCM-SHA256 或 ChaCha20-Poly1305-SHA256；48 → AES-256-GCM-SHA384"
+                },
+                {
+                  "name": "序号",
+                  "value": "0..HOST_TLS_GO_MAX_SEQUENCE（默认 256），且不超过可用记录数"
+                },
+                {
+                  "name": "记录解析",
+                  "value": "5 字节 TLS 记录头 + 密文 + 16 字节 tag；仅处理 application_data(23)"
+                },
+                {
+                  "name": "验证",
+                  "value": "至少一条同方向记录 AEAD tag 校验成功才算通过"
+                },
+                {
+                  "name": "实测",
+                  "value": "单连接 4/4 通过；一次多连接 12 个地址中 11 个通过（1 个缺服务端应用记录）"
+                },
+                {
+                  "name": "静态取钥验证",
+                  "value": "2026-12-24 对 2 个 tls.Conn 的 4 个应用流量 secret 进行 AEAD 验证，4/4 通过；静态规则与原有解密验证逻辑一致。"
+                }
+              ],
+              "source": "agent/host_tls/verify.py:58-232；agent/host_tls/VERIFICATION.md",
+              "limits": "TLS 1.2 不支持；默认 Garble 不支持；未捕获记录不等于密钥错误。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "asyncrat",
+      "name": "AsyncRAT",
+      "subtitle": "AsyncRAT / Windows x86 / .NET",
+      "status": "已完成源码阅读、现场 TLS 版本与端口探测；尚未实现会话密钥提取和解密。",
+      "groups": [
+        {
+          "id": "identification",
+          "title": "载荷识别规则",
+          "items": [
+            {
+              "id": "asyncrat-identification",
+              "title": "AsyncRAT 源码特征（尚未形成规则）",
+              "tone": "source",
+              "status": "源码分析",
+              "description": "当前没有在运行样本上建立的主机端识别规则；以下是源码阅读和现场探测得到的特征线索。",
+              "fields": [
+                {
+                  "name": "程序形态",
+                  "value": ".NET Framework 4.0 WinExe，PlatformTarget=x86；输出程序集名 Stub；Builder 使用 Stub/Stub.exe"
+                },
+                {
+                  "name": "网络栈",
+                  "value": ".NET SslStream + Schannel；SslProtocols.Tls（TLS 1.0）"
+                },
+                {
+                  "name": "配置",
+                  "value": "Settings 字段和内嵌服务器证书由 Aes256 解密；C2 主机与端口来自配置"
+                },
+                {
+                  "name": "源码版本",
+                  "value": "NYAN-x-CAT/AsyncRAT-C-Sharp 提交 0f0cba4ec3985c38082c6abb3e1e01895120ffb6（2023-10-17）；服务端 0.5.8"
+                },
+                {
+                  "name": "待补",
+                  "value": "文件与进程识别规则、版本判断依据、适用条件"
+                }
+              ],
+              "source": "AsyncRAT 源码；2026-12-20 现场探测",
+              "limits": "未在运行样本上建立或验证识别规则；混淆、加壳会影响静态特征。"
+            }
+          ]
+        },
+        {
+          "id": "network",
+          "title": "网络特征筛选方法",
+          "items": [
+            {
+              "id": "asyncrat-network",
+              "title": "TCP / TLS 1.0 线索（未提取筛选方法）",
+              "tone": "missing",
+              "status": "未提取",
+              "description": "源码与现场探测确认了传输协议和连接行为，尚未提取按长度、方向、时间间隔的筛选方法。",
+              "fields": [
+                {
+                  "name": "现场端口",
+                  "value": "Win10 服务端监听 6606、7707、8808"
+                },
+                {
+                  "name": "TLS 探测",
+                  "value": "TLSv1.0；ECDHE-RSA-AES256-SHA"
+                },
+                {
+                  "name": "TLS 内帧",
+                  "value": "4 字节小端长度 + MessagePack；大消息超过 1MB 时按 50KB 分块"
+                },
+                {
+                  "name": "连接行为",
+                  "value": "断线后约 5 秒重连；插件会建立额外 TLS 连接"
+                },
+                {
+                  "name": "筛选方法",
+                  "value": "未提取；需另行统计长度、方向和时间间隔"
+                }
+              ],
+              "source": "AsyncRAT 源码；2026-12-20 现场探测",
+              "limits": "端口和套件与部署配置相关；长度特征受 TLS 记录封装影响。"
+            }
+          ]
+        },
+        {
+          "id": "encryption",
+          "title": "加密流程说明",
+          "items": [
+            {
+              "id": "asyncrat-encryption",
+              "title": "传输层 TLS 1.0；网络层无额外 AES",
+              "tone": "source",
+              "status": "源码确认 / 现场握手",
+              "description": "网络通信使用 .NET SslStream + Schannel，显式 TLS 1.0；TLS 外只封装 MessagePack；配置字段的 AES256/HMAC 不是会话密钥来源。",
+              "fields": [
+                {
+                  "name": "TLS 版本",
+                  "value": "源码显式 SslProtocols.Tls（TLS 1.0）；现场实际协商 TLSv1.0"
+                },
+                {
+                  "name": "密码套件",
+                  "value": "现场 ECDHE-RSA-AES256-SHA"
+                },
+                {
+                  "name": "服务端证书",
+                  "value": "自签 RSA 4096；客户端将内嵌证书与对端证书做相等比较；DEBUG 直接通过；不要求客户端证书"
+                },
+                {
+                  "name": "应用层加密",
+                  "value": "源码阅读未发现网络消息额外 AES；Aes256 只用于配置字段和证书保护"
+                },
+                {
+                  "name": "配置加密",
+                  "value": "PBKDF2 50,000 次派生；HMAC-SHA256 | IV(16) | AES-256-CBC 密文"
+                },
+                {
+                  "name": "帧格式",
+                  "value": "TLS 内 4 字节小端长度 + MessagePack"
+                }
+              ],
+              "source": "ClientSocket.cs、Settings.cs、Algorithm/Aes256.cs；2026-12-20 现场探测",
+              "limits": "TLS 1.0 是否可用取决于 Windows 策略；源码结论未做运行期字段验证。"
+            }
+          ]
+        },
+        {
+          "id": "extraction",
+          "title": "解密材料保存位置与提取规则",
+          "items": [
+            {
+              "id": "asyncrat-extraction",
+              "title": "TLS 1.0 会话密钥",
+              "tone": "missing",
+              "status": "未实现",
+              "description": "当前 host_tls 只支持 x64 的 Havoc/Schannel TLS 1.3 和 Go TLS 1.3；AsyncRAT 需要 32 位进程和 TLS 1.0 材料提取。",
+              "fields": [
+                {
+                  "name": "目标进程",
+                  "value": "x86 .NET Framework 4.0 客户端"
+                },
+                {
+                  "name": "TLS 栈",
+                  "value": ".NET SslStream → Schannel/CNG"
+                },
+                {
+                  "name": "所需材料",
+                  "value": "TLS 1.0 master secret、写密钥或 MAC 密钥；具体保存位置尚未验证"
+                },
+                {
+                  "name": "会话匹配",
+                  "value": "需要握手随机数或等价标识；尚未提取"
+                },
+                {
+                  "name": "现有基础",
+                  "value": "已确认 TLS 版本、套件和源码通信流程"
+                }
+              ],
+              "source": "AsyncRAT 源码分析；2026-12-20 现场探测；agent/host_tls 当前范围",
+              "limits": "未实现；需要 32 位进程注入能力和 TLS 1.0 材料提取；TLS 1.0 与现有 TLS 1.3 验证逻辑不兼容。"
+            }
+          ]
+        },
+        {
+          "id": "decryption",
+          "title": "解密方法及适用条件",
+          "items": [
+            {
+              "id": "asyncrat-decryption",
+              "title": "TLS 1.0 解密",
+              "tone": "missing",
+              "status": "未实现",
+              "description": "TLS 1.0（ECDHE-RSA-AES256-SHA，CBC + HMAC）需要 TLS 1.0 PRF、主密钥和记录层处理；现有验证器只支持 TLS 1.3 AEAD。",
+              "fields": [
+                {
+                  "name": "当前不支持",
+                  "value": "verify.py 仅支持 TLS 1.3 的 AES-GCM 和 ChaCha20-Poly1305"
+                },
+                {
+                  "name": "需要的处理",
+                  "value": "TLS 1.0 PRF、CBC 解密、HMAC-SHA1 校验、序号与填充处理"
+                },
+                {
+                  "name": "为什么不能靠证书",
+                  "value": "已测套件为 ECDHE，服务端证书私钥不能还原会话密钥"
+                },
+                {
+                  "name": "尚无",
+                  "value": "x86 取钥、TLS 1.0 解密、记录验证"
+                }
+              ],
+              "source": "AsyncRAT 源码；2026-12-20 现场探测；agent/host_tls/verify.py",
+              "limits": "均未实现，未验证。"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

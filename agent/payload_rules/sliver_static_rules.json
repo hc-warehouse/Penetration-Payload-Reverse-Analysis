@@ -1,0 +1,167 @@
+{
+  "schema_version": 1,
+  "rule_id": "sliver-implant-sliver-https-go1.27.3",
+  "tool": "sliver",
+  "created_at": "2026-12-24",
+  "purpose": "固定 Sliver Windows x64 Go 样本的静态取钥规则。主机组件只读目标进程内存；不使用 Frida、Hook、注入或运行观察来取钥。",
+  "fixed_build": {
+    "file_name": "sliver_https.exe",
+    "sha256": "850604a9fac78242d1b894a9d2e88c62f7325de2f695a8b45daf93341cb4601c",
+    "size": 27200512,
+    "platform": "windows-x64",
+    "pe_machine": "AMD64",
+    "load_form": "standalone PE main module",
+    "go_version": "go1.27.3",
+    "go_module": "github.com/bishopfox/sliver (devel)",
+    "build_note": "当前样本带 Go 符号和 DWARF 调试信息（cmd/compile -N -l）；二进制 buildinfo 未包含 VCS revision。",
+    "source_reference": "BishopFox/sliver 提交 42770b9b4fd47f2ad988cbcab95b3d3b4eb2b819（前次源码分析引用；不由当前二进制 buildinfo 直接证明）",
+    "observed_c2": "https://192.168.18.129:8443"
+  },
+  "identification": {
+    "process": {
+      "method": "main_module_sha256",
+      "sha256": "850604a9fac78242d1b894a9d2e88c62f7325de2f695a8b45daf93341cb4601c",
+      "requirement": "读取目标主模块对应的文件并计算 SHA-256；不匹配时必须停止应用本规则。"
+    },
+    "file_yara": {
+      "rule_name": "Sliver_Implant_Go_Windows_x64",
+      "rule_file": "agent/payload_rules/sliver_implant_go.yar",
+      "verified_against_fixed_sample": true,
+      "scope": "Windows PE x64 Go Sliver 家族筛查"
+    },
+    "version_condition": "Go 结构偏移只对上述 SHA-256 的构建和 Go 1.27.3 布局有效；其他构建必须重新静态分析和验证。"
+  },
+  "applicability": {
+    "os": "Windows x64",
+    "payload_form": "独立 PE 主模块",
+    "tls": "Go crypto/tls TLS 1.3 客户端连接（当前实测 cipher suite 0x1301）",
+    "not_applicable": "Garble 混淆、移除调试信息导致结构布局无法确认的构建；注入到其他进程或非独立 PE 加载方式；TLS 1.2 未验证。"
+  },
+  "extractors": [
+    {
+      "id": "tls-traffic-secret",
+      "status": "verified_read_only",
+      "type": "process_memory_structure_scan",
+      "description": "Sliver 使用 Go crypto/tls；每个存续的客户端 tls.Conn 的 in/out 两个 halfConn 各保存一个 trafficSecret 切片。扫描进程内存中符合 Go 1.27.3 tls.Conn 布局的对象，读取两个切片指向的当前应用流量 secret，再由中心用捕获的 TLS 记录做 AEAD 验证。",
+      "structure": {
+        "type": "crypto/tls.Conn",
+        "go_version": "go1.27.3",
+        "conn_size": 896,
+        "fields": {
+          "is_client": {
+            "offset": 16,
+            "type": "bool",
+            "expected": 1
+          },
+          "is_handshake_complete": {
+            "offset": 40,
+            "type": "sync/atomic.Bool",
+            "size": 4,
+            "expected": 1
+          },
+          "version": {
+            "offset": 72,
+            "type": "uint16",
+            "expected": 772
+          },
+          "cipher_suite": {
+            "offset": 100,
+            "type": "uint16",
+            "allowed": [
+              4865,
+              4866,
+              4867
+            ]
+          },
+          "in_half_conn": {
+            "offset": 392,
+            "type": "crypto/tls.halfConn",
+            "size": 152
+          },
+          "out_half_conn": {
+            "offset": 544,
+            "type": "crypto/tls.halfConn",
+            "size": 152
+          }
+        },
+        "half_conn": {
+          "size": 152,
+          "traffic_secret": {
+            "offset": 128,
+            "type": "slice",
+            "slice_layout": {
+              "pointer": 0,
+              "length": 8,
+              "capacity": 16
+            },
+            "allowed_lengths": [
+              32,
+              48
+            ]
+          }
+        },
+        "absolute_traffic_secret_offsets": {
+          "in": 520,
+          "out": 672
+        }
+      },
+      "scan": {
+        "memory_scope": "已通过主模块 SHA-256 校验的 Sliver 进程；可读、已提交的私有内存页",
+        "method": "查找间距 152 字节、长度分别为 32 或 48 的一对 Go 切片头（in 在 Conn+520，out 在 Conn+672），据此反推 Conn 基址；校验 is_client、is_handshake_complete、version、cipher_suite 字段后读取两个 slice 所指的 traffic secret。",
+        "field_checks": [
+          "is_client == 1",
+          "is_handshake_complete == 1",
+          "version == 0x0304",
+          "cipher_suite in {0x1301, 0x1302, 0x1303}",
+          "两个 trafficSecret 切片长度相同且为 32 或 48，cap >= len，指针可读"
+        ],
+        "candidate_output": "每个匹配 tls.Conn 输出 in、out 两个候选 secret 及 Conn 位置；不依赖 Hook 或调用栈。"
+      },
+      "materials": {
+        "client_to_server": {
+          "source": "out.trafficSecret",
+          "structure_offset": 672,
+          "lengths": [
+            32,
+            48
+          ]
+        },
+        "server_to_client": {
+          "source": "in.trafficSecret",
+          "structure_offset": 520,
+          "lengths": [
+            32,
+            48
+          ]
+        }
+      },
+      "validation": {
+        "method": "read_only_memory_scan_and_passive_tls_capture",
+        "verified_on": "2026-12-24",
+        "summary": "在 Sliver C2 运行期间只读扫描目标进程，找到 2 个存续的 tls.Conn 对象；每个对象的 in/out 共 4 个 traffic secret 均通过对应 TLS 1.3 抓包记录的 AEAD 验证。ServerHello 显示 cipher suite 0x1301；解密明文包含 HTTP/1.1 POST/GET 请求和 202/204 响应。未使用 Frida、Hook 或注入。",
+        "cipher_suite": "0x1301 TLS_AES_128_GCM_SHA256",
+        "conn_objects": 2,
+        "secret_candidates": 4,
+        "matched_secrets": 4,
+        "matched_directions": [
+          "client_to_server",
+          "server_to_client"
+        ],
+        "capture_note": "共捕获 3 条 TLS 流；2 个存续 tls.Conn 对应的 2 条流和 4 个 secret 全部匹配，另 1 条较早的流在扫描时没有存续 Conn 对象。"
+      },
+      "error_conditions": [
+        "主模块 SHA-256 不一致。",
+        "目标内存不可读、候选 Conn 字段不符合 Go 1.27.3 布局或切片长度不再为 32/48。",
+        "进程退出、TLS 连接已被关闭或 tls.Conn 尚未完成握手。"
+      ],
+      "limits": "只提取当前 tls.Conn 保留的应用流量 secret；handshake traffic secret 不在 tls.Conn 中留存，不再可得。没有 client_random；中心需用捕获记录做 AEAD 匹配。结构偏移与 Go 版本绑定，其他构建需重新分析。"
+    }
+  ],
+  "session_matching": {
+    "app_layer": "Sliver 的静态提取物是两个方向的当前应用流量 secret；中心按主机、已验证进程和时间窗口将候选与 TLS 记录做 AEAD 试解密。",
+    "handshake": "handshake traffic secret 不由当前 tls.Conn 结构保留；若需要仅握手阶段的解密，需要另行处理。"
+  },
+  "verification": {
+    "tls_validation": "2026-12-24 使用只读内存扫描和被动 TLS 1.3 抓包完成 AES-GCM 校验；未通过动态 Hook 取钥。"
+  }
+}
