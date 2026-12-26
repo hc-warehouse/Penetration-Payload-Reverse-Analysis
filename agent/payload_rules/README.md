@@ -4,7 +4,7 @@
 
 ## 用途
 
-- `rules.json` 汇总页面展示的规则与验证结论，供 `plugins/payload_rules` 只读展示；页面入口为 DSH 侧边栏「载荷逆向规则」，不执行识别、提取或解密。
+- `rules.json` 汇总页面展示的规则与验证结论，供 `plugins/payload_rules` 只读展示；页面入口「载荷逆向规则」，不执行识别、提取或解密。
 - `havoc_static_rules.json` 是主机组件可读取的固定样本静态规则：先按主模块 SHA-256 确认版本，再按静态指针链只读 `Instance->Config.AES`，以及按 `BCRYPT_KEY_DATA_BLOB` 结构扫描 TLS 候选。
 - `sliver_static_rules.json` 是 Sliver 固定样本的静态取钥规则：按主模块 SHA-256 确认版本，扫描 Go 1.27.3 `crypto/tls.Conn` 结构，读取 in/out 两个应用流量 secret。
 - `asyncrat_static_rules.json` 是 AsyncRAT 0.5.8 固定样本的静态取钥规则：按主模块 SHA-256 确认版本，在 lsass.exe 中按 Schannel `5lss` 结构扫描 TLS 1.0 主密钥候选。主密钥不在 AsyncRAT 进程内，这是由 Windows Schannel 密钥隔离决定的。
@@ -115,4 +115,4 @@ tools\python\python.exe agent\payload_rules\verify_asyncrat_static.py --sample D
 
 ## 使用与更新
 
-页面读取 `rules.json`；修改规则后重新加载页面即可取得新数据。`havoc_static_rules.json`、`sliver_static_rules.json`、`asyncrat_static_rules.json` 和对应验证脚本通过命令行直接使用，不需要加载页面插件。新增或修改页面插件本身（`plugins/payload_rules`、`plugins/analysis/cordis.patch.yml`）后需重启项目 DSH 才能加载。修改 YARA 规则时需同时更新 `havoc_demon_defensive.yar`、`sliver_implant_go.yar`、`asyncrat_client_dotnet.yar` 和 `rules.json` 中的页面正文。
+页面读取 `rules.json`；修改规则后重新加载页面即可取得新数据。`havoc_static_rules.json`、`sliver_static_rules.json`、`asyncrat_static_rules.json` 和对应验证脚本通过命令行直接使用，不需要加载页面插件。修改 YARA 规则时需同时更新 `havoc_demon_defensive.yar`、`sliver_implant_go.yar`、`asyncrat_client_dotnet.yar` 和 `rules.json` 中的页面正文。

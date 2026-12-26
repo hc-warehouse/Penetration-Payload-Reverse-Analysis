@@ -6,6 +6,8 @@
       name: '../tls_key/host.ts'
     - id: payload-rules
       name: '../payload_rules/host.ts'
+    - id: key-parser-test
+      name: '../key_parser_test/host.ts'
     - id: preset-project-static
       name: '@deepseek-ai/dsh-agent-preset'
       config:

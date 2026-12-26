@@ -1,8 +1,8 @@
 # 宿主机 TLS 会话密钥定位
 
-位置：`agent/host_tls`；命令行入口：`agent/main_host_tls.py`；页面插件：`plugins/tls_key`（DSH 侧边栏「TLS 密钥定位」）。
+位置：`agent/host_tls`；命令行入口：`agent/main_host_tls.py`；页面插件：`plugins/tls_key`（入口「TLS 密钥定位」）。
 
-在 Win11 宿主机直接运行 64 位 Windows PE EXE，用 Frida 在 `spawn` 后、样本恢复执行前注入钩子：Havoc/Windows 样本记录 Schannel 通过 CNG/BCrypt 导入的 TLS 会话密钥在进程内的绝对地址；Sliver/Go 样本自动切换到 Go `crypto/tls` Hook，记录 traffic secret 地址和角色标签。为验证地址正确性，同时读取地址处密钥材料并抓取 TLS 记录密文，保存为 `evidence.json`；页面可按地址点击验证 AES-GCM 解密。不修改现有动态分析 VM、`run_dynamic`、Skill 和“项目分析”页面。
+在 Win11 宿主机直接运行 64 位 Windows PE EXE，用 Frida 在 `spawn` 后、样本恢复执行前注入钩子：Havoc/Windows 样本记录 Schannel 通过 CNG/BCrypt 导入的 TLS 会话密钥在进程内的绝对地址；Sliver/Go 样本自动切换到 Go `crypto/tls` Hook，记录 traffic secret 地址和角色标签。为验证地址正确性，同时读取地址处密钥材料并抓取 TLS 记录密文，保存为 `evidence.json`；页面可按地址点击验证 AES-GCM 解密。
 
 ## 输入与输出
 
@@ -54,7 +54,6 @@ tools\python\python.exe agent\main_host_tls.py --verify <run_id> --key-index 1
 
 - 侧边栏「TLS 密钥定位」：上传 `.exe` → 选择观察秒数 → 点击「开始分析」→ 页面自动识别 Havoc/Sliver 引擎，显示引擎、C2 地址/端口、TLS 会话密钥地址；Go 密钥还显示 `label` 与 `client_random` 缩略值。每个地址旁有「验证」按钮，点击后使用 `evidence.json` 中的 TLS 记录和地址处密钥材料尝试解密，显示通过/失败、方向与明文片段。
 - 路由：`POST /api/tlsKeyHunter/upload`（流式上传，返回 `upload_id`）、`POST /api/tlsKeyHunter/run`（调用 `main_host_tls.py`）、`POST /api/tlsKeyHunter/verify`（按 `run_id` + `key_index` 验证）、`GET /api/tlsKeyHunter/report`（读取 `report.md`/`result.json`）。
-- 安装/加载：`plugins/analysis/cordis.patch.yml` 增加 `tls-key-hunter` 一行；重启 DSH 生效。页面不注册 LLM 工具、不占用模型额度。
 
 ## 前提与限制
 
