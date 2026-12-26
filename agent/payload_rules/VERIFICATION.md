@@ -1,5 +1,19 @@
 # 验证记录
 
+## 2026-12-26：AsyncRAT 固定样本静态规则与 TLS 1.0 现场验证
+
+固定样本：`AsyncClient.exe`，SHA-256 `D5432D4D57574D70B9EFD7D59F0A8DE7B81B22E3E3E05FBDDF43A7952745909F`，46,080 字节，.NET Framework 4.0、PlatformTarget=x86、32BITREQUIRED，应用版本 0.5.8；配置中的主机为 `127.0.0.1,192.168.18.130`，端口为 `6606,7707,8808`。现场连接协商 TLS 1.0、`ECDHE-RSA-AES256-SHA`（0xC014）。
+
+- 识别规则：新增 `asyncrat_client_dotnet.yar`（`AsyncRAT_Client_DotNet`），使用 `Client.Connection`、`Client.Algorithm`、`Client.Handle_Packet`、`InitializeSettings`、`ValidateServerCertificate`、`SslStream`、`ReadServertData` 等特征。固定样本命中；`demon1.x64.exe`、`sliver_https.exe`、`notepad.exe` 未命中。规则是家族候选规则，固定版本仍以 SHA-256 为准。
+- 配置与网络：对样本的配置字段做离线解密核对，确认主机、端口、版本和 `Install=true`；对固定样本进行了一次现场启动和被动抓包，截获 TLS 1.0 握手和加密记录。由于样本 `Install=true`，验证启动使用 `APPDATA` 重定向到样本目录，并清理了测试产生的 Run 键、调度任务和副本；没有留下持久化。样本在 `D:\myshare` 中运行，验证结束后原样本未修改。
+- 密钥位置：Windows Schannel 使用密钥隔离，TLS 握手和主密钥在同机 `lsass.exe` 中，AsyncRAT 进程只保留 Schannel 句柄。只读扫描 AsyncRAT 进程内存没有找到可用的 TLS 1.0 主密钥/写密钥；`5lss` 仅出现在 Schannel 镜像常量位置，而非载荷私有内存。因此规则目标设为同机 `lsass.exe`，不是 AsyncRAT 进程。
+- 静态规则：新增 `asyncrat_static_rules.json`，按同机 lsass.exe 的可读私有内存扫描 `5lss` 结构（`35 6C 73 73`），结构长度 0x50、TLS 版本 0x0301，候选主密钥在结构偏移 0x1C、长度 48 字节。候选不直接视为成功，必须由中心用 TLS 1.0 Finished 记录做 PRF、AES-CBC、HMAC-SHA1 验证，两个方向都通过才接受。当前 `status` 为 `verified_read_only`。
+- 解析与验证实现：新增 `asyncrat_tls10.py`，实现 TLS 1.0 抓包解析、TLS 1.0 PRF（MD5/SHA1）、136 字节 key_block、AES-256-CBC 解密、HMAC-SHA1、TLS 1.0 隐式 IV 和 Mac-then-Encrypt 的 Finished 校验。真实固定样本的捕获中解析出 1 条 TLS 1.0/C014 会话；合成 Finished 记录的正例通过、错误主密钥失败。真实 lsass 主密钥验证尚未执行。
+- 验证入口：新增 `verify_asyncrat_static.py`。脚本需要管理员权限读取 lsass.exe，管理员运行示例：`tools\python\python.exe agent\payload_rules\verify_asyncrat_static.py --sample D:\myshare\AsyncClient.exe`。脚本会复制固定样本到 `AsyncRAT-payload.exe` 并重定向 APPDATA，启动样本、被动抓包、只读扫描 lsass、按 Finished 记录验证，最后清理测试副本和持久化。
+- 宿主机管理员验证（2026-12-26）：宿主机为 Windows 11 Build 26300；Npcap 1.79 已安装，`npcap` 服务运行。初始 `RunAsPPL=2`、`RunAsPPLBoot=2`，读取 lsass 返回错误码 5；临时将两者设为 0 并重启后，验证脚本成功执行。输出要点：`capture_ip=192.168.18.1`，`lsass_pid=1648`，1 条 TLS 1.0/C014 会话（`192.168.18.1:59093 -> 192.168.18.130:7707`）；lsass 中 13 个 `5lss` 结构（版本 0x0303 共 12 个、0x0301 共 1 个），按偏移 0x1C 测试 13 个候选，`matches=1`；匹配的结构版本 0x0301，客户端和服务端 Finished 记录验证均通过。未输出主密钥明文。
+- 环境提示：验证时宿主机临时关闭了 LSA Protection，验证完成后应恢复 `RunAsPPL=2`、`RunAsPPLBoot=2` 并重启。验证脚本已在读取 lsass 前增加提前检查、`--capture-ip` 自适应网卡选项和错误码 5 的提示。宿主机的 `RunAsPPL` 保护会阻止普通主机组件读取 lsass，这是 AsyncRAT 规则部署时必须单独评估的前置条件。
+- 页面：`rules.json` 的 AsyncRAT 五组已更新，包含 YARA、网络/TLS、加密流程、lsass 5lss 已验证规则和 TLS 1.0 解密说明；AsyncRAT 的提取和解密项已标记为已验证。
+
 ## 2026-12-24：Sliver 固定样本静态规则与 TLS 现场验证
 
 固定样本：`sliver_https.exe`，SHA-256 `850604A9FAC78242D1B894A9D2E88C62F7325DE2F695A8B45DAF93341CB4601C`；构建信息为 Go 1.27.3，模块 `github.com/bishopfox/sliver (devel)`，PE64，带 Go 符号和 DWARF（`cmd/compile -N -l`）。
@@ -61,5 +75,5 @@
 
 - 页面只展示规则，不执行识别、提取或解密；上述 Havoc 两层解密是离线验证，不是 host_tls 页面或中心解密管线的自动功能。
 - Havoc 的应用层 Key/IV 静态指针链和 TLS 静态 KDBM 扫描均已通过验证；还没有采集 TLS 会话匹配标识（如 `client_random`），后续命令与返回未验证。
-- 网络特征筛选方法、Sliver 应用层消息解析和 AsyncRAT 的 TLS 1.0 取钥与解密仍未实现；Sliver 静态规则只覆盖当前 `tls.Conn` 的应用流量 secret，不能取得已丢弃的握手 secret；没有主机组件或规则下发接口。
+- 网络特征细化方法、Sliver 应用层消息解析和 AsyncRAT 的命令/消息解析仍未实现；AsyncRAT 的 TLS 1.0 主密钥静态规则和验证工具已实现并通过管理员宿主机验证；Sliver 静态规则只覆盖当前 `tls.Conn` 的应用流量 secret，不能取得已丢弃的握手 secret；没有统一的主机组件或规则下发接口。
 - 规则数据是当前材料的快照；新增或修改规则需要同步维护 `rules.json`、`havoc_static_rules.json` 和 YARA 规则，当前没有自动同步机制。

@@ -42,11 +42,13 @@
 - 固定样本静态规则：
   - Havoc：应用层 AES Key/IV（Instance 指针链）和 TLS 1.3 KDBM 内存扫描规则，均已完成现场验证。
   - Sliver：Go 1.27.3 `crypto/tls.Conn` 结构扫描规则，已完成现场验证。
+  - AsyncRAT：0.5.8 x86 `.NET` 客户端的 TLS 1.0 主密钥规则，在宿主机 `lsass.exe` 中按 Schannel `5lss` 结构扫描，已完成管理员只读验证。
 - YARA：
   - `havoc_demon_defensive.yar`
   - `sliver_implant_go.yar`
+  - `asyncrat_client_dotnet.yar`
 
-状态说明：AsyncRAT 部分仍保留在 `rules.json` 中，但尚未完成取钥规则、识别规则和现场验证，后续补充后更新。
+状态说明：Havoc、Sliver 和 AsyncRAT 的固定样本取钥规则均已完成验证。AsyncRAT 的主密钥不在载荷进程内，而在同机 lsass.exe；其规则需要管理员/SYSTEM，宿主机验证时还需要临时关闭 LSA Protection 并重启。AsyncRAT 的应用层命令/消息解析尚未实现。
 
 详见：
 
@@ -97,14 +99,16 @@ plugins/
 - 模块页面依赖主项目的 DSH 运行环境。
 - TLS 密钥定位需要安装 `frida`，并能启动目标 PE；输出目录会写入 `agent/data/host_tls/`。
 - `agent/payload_rules/verify_havoc_static.py` 需要读取目标进程内存的权限，只做只读验证，不进行注入、Hook 或修改目标。
+- `agent/payload_rules/verify_asyncrat_static.py` 需要管理员/SYSTEM 权限读取同机 `lsass.exe`，并需要 Npcap 被动抓包；宿主机启用 `RunAsPPL=2` 时需在隔离测试环境临时关闭 LSA Protection 并重启后验证，完成后恢复。
 - 静态规则的地址、偏移和适用版本见各规则 JSON 中的 `fixed_build`、`identification` 和 `extractors`。
 
 ## 当前边界
 
 - 宿主机 TLS 密钥定位仍是动态原型，不能作为最终主机组件取钥方案。
-- Havoc、Sliver 的静态取钥规则只对各自的固定样本版本有效；其他构建需要重新静态分析。
+- Havoc、Sliver、AsyncRAT 的静态取钥规则只对各自的固定样本版本有效；其他构建需要重新静态分析。
 - Sliver 静态规则只取得当前 `tls.Conn` 保留的应用流量 secret，不包含不再留存的握手 traffic secret。
-- Havoc 后续命令/返回解析、Sliver 应用层消息解析、网络特征筛选和 AsyncRAT 尚未完成。
+- AsyncRAT 静态规则依赖同机 lsass.exe 的 5lss 结构和可读权限；LSA Protection 会阻止访问，生产主机组件需要单独处理这一前置条件。AsyncRAT 应用层命令/消息解析、网络特征细化尚未实现。
+- Havoc 后续命令/返回解析、Sliver 应用层消息解析、网络特征筛选仍未完成。
 - 仓库中的规则和文档包含实验室环境下的样本哈希和测试地址；对外公开前请确认单位、导师和项目的脱敏要求。
 
 ## 不提交的内容
@@ -112,7 +116,7 @@ plugins/
 以下内容应在运行环境中保留，不要提交到仓库：
 
 - 真实样本、测试上传文件
-- `evidence.json`、`frida_messages.jsonl`、pcap 和密钥候选
+- `evidence.json`、`frida_messages.jsonl`、pcap、lsass 转储和密钥候选
 - `agent/data/` 下的运行产物
 - token、账号、日志、VM 凭据和本机绝对路径
 - `node_modules`、工具目录、DSH 上游源码和虚拟机镜像

@@ -7,7 +7,9 @@
 - `rules.json` 汇总页面展示的规则与验证结论，供 `plugins/payload_rules` 只读展示；页面入口为 DSH 侧边栏「载荷逆向规则」，不执行识别、提取或解密。
 - `havoc_static_rules.json` 是主机组件可读取的固定样本静态规则：先按主模块 SHA-256 确认版本，再按静态指针链只读 `Instance->Config.AES`，以及按 `BCRYPT_KEY_DATA_BLOB` 结构扫描 TLS 候选。
 - `sliver_static_rules.json` 是 Sliver 固定样本的静态取钥规则：按主模块 SHA-256 确认版本，扫描 Go 1.27.3 `crypto/tls.Conn` 结构，读取 in/out 两个应用流量 secret。
+- `asyncrat_static_rules.json` 是 AsyncRAT 0.5.8 固定样本的静态取钥规则：按主模块 SHA-256 确认版本，在 lsass.exe 中按 Schannel `5lss` 结构扫描 TLS 1.0 主密钥候选。主密钥不在 AsyncRAT 进程内，这是由 Windows Schannel 密钥隔离决定的。
 - `verify_havoc_static.py` 是 Havoc 规则验证工具，只调用只读进程内存接口，输出布尔值和长度，不输出密钥明文；它不作为生产主机组件。
+- `verify_asyncrat_static.py` 是 AsyncRAT 规则的管理员验证工具；它被动抓包、只读 lsass.exe、解析 TLS 1.0 Finished 记录并验证候选主密钥；它不作为生产主机组件。
 
 ## 内容
 
@@ -19,7 +21,7 @@
 - 解密材料保存位置与提取规则；
 - 解密方法及适用条件。
 
-每个条目包含 `tone`、`status`、说明字段、来源和限制。`tone` 取值为 `verified`、`implemented`、`candidate`、`source`、`missing`，页面据此区分已实测、已实现、候选、源码依据和未提取。Havoc 和 Sliver 的 YARA 规则同时保存在 `havoc_demon_defensive.yar`、`sliver_implant_go.yar`，并与页面正文同步。
+每个条目包含 `tone`、`status`、说明字段、来源和限制。`tone` 取值为 `verified`、`implemented`、`candidate`、`source`、`missing`，页面据此区分已实测、已实现、候选、源码依据和未提取。Havoc、Sliver 和 AsyncRAT 的 YARA 规则同时保存在 `havoc_demon_defensive.yar`、`sliver_implant_go.yar`、`asyncrat_client_dotnet.yar`，并与页面正文同步。
 
 ## Havoc 固定样本静态规则（2026-12-24）
 
@@ -48,6 +50,27 @@ tools\python\python.exe agent\payload_rules\verify_havoc_static.py --pid <Havoc�
 - **YARA：** `sliver_implant_go.yar` 对固定样本匹配成功，对 `demon1.x64.exe` 和 `notepad.exe` 未匹配；它是家族候选规则，固定版本仍需 SHA-256。
 - **动态原型：** `host_tls` 的 Frida Go Hook 方式只保留为历史验证参考，不作为主机组件规则。
 
+## AsyncRAT 固定样本静态规则（2026-12-26，已验证）
+
+固定样本为 `AsyncClient.exe`，SHA-256 `D5432D4D57574D70B9EFD7D59F0A8DE7B81B22E3E3E05FBDDF43A7952745909F`，46,080 字节；.NET Framework 4.0 客户端，PlatformTarget=x86，32BITREQUIRED，应用版本 0.5.8。详细规则见 `asyncrat_static_rules.json`。
+
+- **识别：** `asyncrat_client_dotnet.yar`（`AsyncRAT_Client_DotNet`）使用 AsyncRAT 客户端类型名、`SslStream`、`ValidateServerCertificate` 和加载器等特征；固定样本命中，`demon1.x64.exe`、`sliver_https.exe`、`notepad.exe` 未命中。固定版本仍以主模块 SHA-256 为准。
+- **TLS 1.0：** 现场协商 TLSv1.0、`ECDHE-RSA-AES256-SHA`（0xC014）；记录层为 AES-256-CBC + HMAC-SHA1、TLS 1.0 隐式 IV、Mac-then-Encrypt；TLS 内为 4 字节小端长度 + MessagePack，未发现额外应用层 AES。
+- **主密钥位置：** Windows Schannel 的密钥隔离使 TLS 1.0 主密钥留在同机 `lsass.exe`，AsyncRAT 进程只保留 Schannel 句柄。规则的目标进程是 `lsass.exe`，不是 AsyncRAT 自身；主机组件需要管理员/SYSTEM 权限。
+- **静态规则：** 只读 lsass.exe 已提交的私有内存，查找 `5lss`（`35 6C 73 73`）结构；检查结构长度和 TLS 版本，候选主密钥为 48 字节。中心再用捕获的 TLS 1.0 Finished 记录做 PRF、AES-256-CBC、HMAC-SHA1 验证；客户端和服务端两个方向都通过才接受。
+- **宿主机验证结果：** 2026-12-26 在 Windows 11 Build 26300 宿主机以管理员身份临时关闭 LSA Protection 后完成验证。lsass 中共有 13 个 `5lss` 结构（12 个版本 0x0303、1 个版本 0x0301）；按偏移 0x1C 测试候选后，1 个 TLS 1.0 主密钥同时通过客户端和服务端 Finished 验证。未输出主密钥明文。
+- **验证工具：** `verify_asyncrat_static.py`。它不需要 Frida、Hook 或注入；会用 APPDATA 重定向启动固定样本、被动 Npcap 抓包、只读 lsass.exe，并在 `finally` 中清理测试副本、Run 键和安装痕迹。管理员运行示例：
+
+```text
+tools\python\python.exe agent\payload_rules\verify_asyncrat_static.py --sample D:\myshare\AsyncClient.exe
+```
+
+该工具需要在提升的 PowerShell 中运行。宿主机验证前需临时关闭 LSA Protection（`RunAsPPL=0`、`RunAsPPLBoot=0`）并重启，否则 `OpenProcess(lsass.exe)` 会返回错误码 5；验证完成后应恢复为 2 并重启。在另一台测试 VM 上运行时，脚本默认按到 C2 服务端的路由选择本地抓包 IP，也可以用 `--capture-ip` 显式指定；有现成 pcap 时可使用 `--pcap <文件>` 只扫描 lsass 并验证。
+
+- **会话匹配：** `5lss` 不提供 client_random；中心依靠 TLS 1.0 Finished 验证候选。ServerHello 当前带有 32 字节会话 ID，可作为后续会话缓存匹配的辅助标识。
+- **YARA：** `asyncrat_client_dotnet.yar` 已在固定样本和三个负样本上完成静态匹配。
+- **动态原型：** 现有 `host_tls` 仅支持 x64 的 Schannel/Go TLS 1.3，不是 AsyncRAT TLS 1.0 的最终取钥路径；本轮没有扩展该 Frida 引擎。
+
 ## Havoc 两层解密规则流程
 
 2026-12-22 用现有 `host_tls` 抓包证据验证到初始元数据明文，流程仍写在 `rules.json` 的「Havoc 完整两层解密流程」：
@@ -68,7 +91,7 @@ tools\python\python.exe agent\payload_rules\verify_havoc_static.py --pid <Havoc�
 3. 将偏移、结构长度、错误条件和版本摘要写入规则；不写入某次运行的堆地址。
 4. 验证时只读目标进程，不使用 Frida、Hook、注入或运行观察来取钥；用初始元数据或捕获的流量完成密码学校验。
 5. `BCRYPT_KEY_DATA_BLOB` 扫描结构由 Windows CNG 定义，可用于不同 Havoc 构建；候选仍须由中心用 TLS 记录做 AEAD 验证。
-6. Sliver/Go 构建：从 Go buildinfo 读取 Go 版本和模块信息；使用二进制自带 DWARF 求出 `crypto/tls.Conn`、`halfConn` 和 `trafficSecret` 字段偏移；规则按结构特征扫描进程内存，Go 版本变化必须重新计算偏移。
+6. AsyncRAT：先核对固定样本 SHA-256 和配置；其 `.NET SslStream` 使用 Windows Schannel TLS 1.0。取钥目标应是同机 lsass.exe 中的 Schannel 主密钥结构，不能只扫 AsyncRAT 进程；结构偏移和 lsass 可读性需在当前 Windows 构建上用 `verify_asyncrat_static.py` 验证。
 
 ## 数据来源
 
@@ -76,6 +99,7 @@ tools\python\python.exe agent\payload_rules\verify_havoc_static.py --pid <Havoc�
 - `havoc_demon_defensive.yar`：项目内部调查规则，同步自 `research/research/havoc-demon/havoc_demon_defensive.yar`；
 - Sliver 源码分析：`BishopFox/sliver` 提交 `42770b9b4fd47f2ad988cbcab95b3d3b4eb2b819`；
 - AsyncRAT 源码分析：`NYAN-x-CAT/AsyncRAT-C-Sharp` 提交 `0f0cba4ec3985c38082c6abb3e1e01895120ffb6`，以及 2026-12-20 对 Win10 实验环境监听端口的 TLS 探测；
+- 2026-12-26 对固定样本 `AsyncClient.exe` 的配置解密、TLS 1.0 现场抓包解析、`AsyncRAT_Client_DotNet` YARA 匹配、lsass Schannel 结构研究和验证工具实现；宿主机管理员验证通过（13 个 5lss 候选，1 个 TLS 1.0 主密钥匹配）；
 - Havoc 源码：`payloads/Demon/src`、`teamserver/pkg/agent`、`teamserver/pkg/common` 中与 AES 和包结构相关的实现；
 - 2026-12-22 对 `agent/data/host_tls/demon1.x64_20261220_190813_effd6b28` 现有抓包证据的两层解密验证；
 - 2026-12-24 对固定样本 `demon1.x64.exe` 的静态反汇编、YARA 匹配、只读内存验证，以及 Havoc C2 运行期间的被动 TLS 1.3 抓包验证；
@@ -83,12 +107,12 @@ tools\python\python.exe agent\payload_rules\verify_havoc_static.py --pid <Havoc�
 
 ## 当前缺口
 
-- 三种工具都没有可执行的网络特征筛选方法（报文长度、方向、时间间隔等）。
+- 三种工具都没有完整的网络特征细化方法（报文长度、方向、时间间隔等）；AsyncRAT 仅做到按已校验进程、服务器/端口和 TLS 1.0 会话筛选。
 - Havoc：应用层静态指针链和 TLS 的 KDBM 扫描规则均已验证；TLS 会话匹配（`client_random` 等）、带任务载荷的后续消息解密、host_tls 的 Frida 自动化替换尚未完成。
 - Sliver 应用层消息结构、命令映射与操作解析未提取；静态规则只覆盖当前 `tls.Conn` 保留的应用流量 secret，握手 secret 不在该结构中留存；默认 Garble release 的静态结构规则尚未验证。
-- AsyncRAT 的 TLS 1.0 会话密钥提取与解密未实现；现有 `host_tls` 不支持 x86 进程和 TLS 1.0。
+- AsyncRAT：TLS 1.0 主密钥静态规则、抓包解析和验证工具已实现，并已在 Windows 11 Build 26300 宿主机通过管理员只读验证；现有 `host_tls` 不支持 x86 进程和 TLS 1.0。AsyncRAT 的应用层命令/消息解析未实现；宿主机上的 LSA Protection 会阻止 lsass 读取，主机组件部署时需评估该权限和系统保护条件。
 - 这不是完整的主机侧规则集：没有统一 schema 校验、版本下发、规则执行或错误回执接口。
 
 ## 使用与更新
 
-页面读取 `rules.json`；修改规则后重新加载页面即可取得新数据。`havoc_static_rules.json`、`sliver_static_rules.json` 和 `verify_havoc_static.py` 通过命令行直接使用，不需要加载页面插件。新增或修改页面插件本身（`plugins/payload_rules`、`plugins/analysis/cordis.patch.yml`）后需重启项目 DSH 才能加载。修改 YARA 规则时需同时更新 `havoc_demon_defensive.yar`、`sliver_implant_go.yar` 和 `rules.json` 中的页面正文。
+页面读取 `rules.json`；修改规则后重新加载页面即可取得新数据。`havoc_static_rules.json`、`sliver_static_rules.json`、`asyncrat_static_rules.json` 和对应验证脚本通过命令行直接使用，不需要加载页面插件。新增或修改页面插件本身（`plugins/payload_rules`、`plugins/analysis/cordis.patch.yml`）后需重启项目 DSH 才能加载。修改 YARA 规则时需同时更新 `havoc_demon_defensive.yar`、`sliver_implant_go.yar`、`asyncrat_client_dotnet.yar` 和 `rules.json` 中的页面正文。

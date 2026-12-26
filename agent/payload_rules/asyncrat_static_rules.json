@@ -1,0 +1,110 @@
+{
+  "schema_version": 1,
+  "rule_id": "asyncrat-client-0.5.8-schannel-tls10",
+  "tool": "asyncrat",
+  "created_at": "2026-12-26",
+  "purpose": "固定 AsyncRAT 0.5.8 样本的静态 TLS 1.0 主密钥规则。Windows Schannel 在密钥隔离模式下把 TLS 主密钥保存在 lsass.exe；主机组件校验 AsyncRAT 主模块 SHA-256 后，按静态结构规则只读同机 lsass.exe 内存。不使用 Frida、Hook、注入或动态观察取钥。",
+  "fixed_build": {
+    "file_name": "AsyncClient.exe",
+    "sha256": "d5432d4d57574d70b9efd7d59f0a8de7b81b22e3e3e05fbddf43a7952745909f",
+    "size": 46080,
+    "platform": "windows-dotnet-x86",
+    "pe_machine": "i386",
+    "dotnet": ".NET Framework 4.0，Profile=Client，32BITREQUIRED",
+    "load_form": "独立 .NET PE 主模块",
+    "application_version": "0.5.8",
+    "source_reference": "NYAN-x-CAT/AsyncRAT-C-Sharp 提交 0f0cba4ec3985c38082c6abb3e1e01895120ffb6",
+    "observed_c2": "192.168.18.130 的 6606、7707、8808 端口；服务器还包含 127.0.0.1",
+    "configuration_note": "样本配置字段在样本内使用 PBKDF2 派生的 AES-256-CBC 加密；该配置加密不是 TLS 流量加密。"
+  },
+  "identification": {
+    "process": {
+      "method": "main_module_sha256",
+      "sha256": "d5432d4d57574d70b9efd7d59f0a8de7b81b22e3e3e05fbddf43a7952745909f",
+      "requirement": "读取 AsyncRAT 主模块文件并计算 SHA-256；不匹配时必须停止应用本规则。"
+    },
+    "file_yara": {
+      "rule_name": "AsyncRAT_Client_DotNet",
+      "rule_file": "agent/payload_rules/asyncrat_client_dotnet.yar",
+      "scope": "AsyncRAT .NET 客户端家族筛查；当前固定样本命中，Havoc Demon、Sliver 和 notepad 不命中。",
+      "verified_against_fixed_sample": true
+    },
+    "version_condition": "TLS 1.0 主密钥结构偏移仅在当前固定样本和已核对的 Windows Schannel 构建上使用；其他 Windows 构建或不同 AsyncRAT 版本必须重新静态分析和验证。"
+  },
+  "applicability": {
+    "os": "Windows x64 主机（AsyncRAT 自身为 x86 .NET，Schannel 主密钥位于 x64 lsass.exe）",
+    "payload_form": "独立 .NET PE 主模块",
+    "transport": "SslStream/Schannel TLS 1.0，当前协商 ECDHE-RSA-AES256-SHA（0xC014）",
+    "key_host": "lsass.exe",
+    "not_applicable": "OpenSSL、NSS、BoringSSL 等其他 TLS 库；使用 TLS 1.2/1.3 而不是 TLS 1.0 的 AsyncRAT 配置；PPL、Credential Guard 或其他阻止只读 lsass.exe 的主机；以及已经销毁会话且没有会话缓存的主密钥。"
+  },
+  "extractors": [
+    {
+      "id": "schannel-tls10-master-secret",
+      "status": "verified_read_only",
+      "type": "lsass_memory_structure_scan",
+      "description": "在通过 AsyncRAT 主模块 SHA-256 校验后，只读同机 lsass.exe 的已提交私有内存，查找标记为 5lss 的 Schannel 主密钥结构。取候选 48 字节主密钥，再由中心使用捕获的 TLS 1.0 Finished 记录做 PRF、AES-CBC 和 HMAC-SHA1 验证。",
+      "target_process": {
+        "name": "lsass.exe",
+        "architecture": "x86_64",
+        "requirement": "与已校验 AsyncRAT 样本身处同一主机；主机组件需要管理员或 SYSTEM 权限并启用 SeDebugPrivilege。",
+        "isolation_note": "Schannel 的密钥隔离使握手中生成的主密钥留在 lsass.exe；AsyncRAT 进程只持有 Schannel 句柄，因此该规则的目标进程不是 AsyncRAT 自身。"
+      },
+      "scan": {
+        "memory_scope": "lsass.exe 中可读、已提交的私有内存页",
+        "magic": "5lss",
+        "magic_bytes": "35 6C 73 73",
+        "structure_size_offset": 0,
+        "structure_size": 80,
+        "version_offset": 8,
+        "allowed_versions": [
+          769
+        ],
+        "master_secret_offset": 28,
+        "master_secret_length": 48,
+        "method": "在私有内存中查找 5lss；检查结构长度和 TLS 版本，读取主密钥候选。候选不直接视为成功。",
+        "candidate_output": "候选结构地址、结构版本、候选主密钥；不输出主密钥明文到日志。",
+        "platform_note": "已在 Windows 11 Build 26300 x64 宿主机验证：lsass 中检测到 13 个 5lss 结构，其中 12 个版本 0x0303、1 个版本 0x0301；TLS 1.0 主密钥结构偏移 0x1c 通过双方 Finished 记录验证。"
+      },
+      "validation": {
+        "method": "read_only_lsass_memory_scan_and_passive_tls10_capture",
+        "verified_on": "2026-12-26",
+        "summary": "2026-12-26 在宿主机 Windows 11 Build 26300 上以管理员身份只读扫描 lsass 完成验证：捕获 1 条 TLS 1.0/C014 会话（192.168.18.1:59093 -> 192.168.18.130:7707）；lsass 中 13 个 5lss 结构（12 个 TLS 1.2 版本 0x0303、1 个 TLS 1.0 版本 0x0301）；按偏移 0x1c 测试主密钥候选，1 个 TLS 1.0 结构通过客户端和服务端 Finished 记录验证。验证时临时关闭了 LSA Protection，未输出主密钥明文。",
+        "cipher_suite": "0xC014 ECDHE-RSA-AES256-SHA",
+        "protocol": "TLS 1.0",
+        "record_validation": "TLS 1.0 PRF(MD5/SHA1)、AES-256-CBC、HMAC-SHA1，双方 Finished 记录验证通过后才接受候选。",
+        "lsass_5lss_structures": 13,
+        "lsass_5lss_versions": {
+          "0x0303": 12,
+          "0x0301": 1
+        },
+        "candidates_tested": 13,
+        "matched_candidates": 1,
+        "matched_structure_version": "0x0301",
+        "matched_master_secret_offset": 28,
+        "validated_directions": [
+          "client_to_server",
+          "server_to_client"
+        ]
+      },
+      "error_conditions": [
+        "AsyncRAT 主模块 SHA-256 不一致。",
+        "未找到 TLS 1.0 / 0xC014 会话，或没有捕获到双方加密记录。",
+        "无法打开 lsass.exe（常见为未提升、Protected Process、Credential Guard 或 SeDebugPrivilege 未启用）。",
+        "lsass 中没有符合长度和 TLS 1.0 版本的 5lss 结构。",
+        "候选主密钥不能同时通过客户端和服务端 Finished 记录验证。",
+        "主机上的 Windows Schannel 构建与当前结构偏移不一致。"
+      ],
+      "limits": "依赖 Windows Schannel 主密钥的内部结构和 lsass.exe 可读权限；不是对任意 AsyncRAT 构建都成立。结构偏移和 lsass 可读性会随 Windows 构建、PPL、Credential Guard 和会话维持情况变化。"
+    }
+  ],
+  "session_matching": {
+    "app_layer": "AsyncRAT 在 TLS 内使用 4 字节小端长度和 MessagePack；未发现额外的应用层流量加密。",
+    "tls_layer": "5lss 结构不提供 client_random；中心需要使用捕获的 TLS 1.0 握手做 Finished 记录验证来匹配候选。ServerHello 当前带有 32 字节会话 ID，可作为后续会话缓存匹配的辅助标识。"
+  },
+  "verification": {
+    "tool": "agent/payload_rules/verify_asyncrat_static.py",
+    "usage": "在提升的 PowerShell 中使用 tools/python/python.exe 运行；宿主机验证时需临时关闭 RunAsPPL/RunAsPPLBoot 并重启，验证完成后恢复为 2。",
+    "tls_validation": "2026-12-26 宿主机只读 lsass 5lss 扫描 + TLS 1.0 Finished 验证通过；13 个候选中 1 个 TLS 1.0 主密钥匹配。"
+  }
+}
