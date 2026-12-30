@@ -1,0 +1,8 @@
+{
+  "family": "sliver",
+  "features": [
+    "reconnect",
+    "gobfuscate",
+    "http_dns_c2"
+  ]
+}

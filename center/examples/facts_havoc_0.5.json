@@ -1,0 +1,11 @@
+{
+  "family": "havoc",
+  "architecture": "x64",
+  "features": [
+    "host_rotation",
+    "service_payload",
+    "transfer_socket",
+    "socks4a",
+    "socks5"
+  ]
+}

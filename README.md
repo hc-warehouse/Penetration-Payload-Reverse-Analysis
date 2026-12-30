@@ -1,10 +1,14 @@
 # 渗透载荷逆向分析模块
 
+本分支为“版本感知扫描计划”实验分支：保留原有固定样本规则、解析器和测试页面，并新增中心版本画像/计划选择与主机通用 ScanPlan 执行器。详细状态见 `center/README.md` 和 `agent/scan_plan/README.md`。
+
 本仓库整理以下模块的代码、规则数据、页面插件和验证记录：
 
 1. **宿主机 TLS 会话密钥定位**
 2. **渗透载荷逆向解析规则**
 3. **密钥解析测试（测试版）**
+4. **中心版本画像与扫描计划（实验）**
+5. **主机通用扫描计划执行器（实验）**
 
 当前内容以 Windows x64 载荷分析为主。仓库不包含真实样本、原始密钥材料、抓包文件和运行产生的证据。
 
@@ -80,6 +84,50 @@
 - [模块验证记录](agent/key_parser/VERIFICATION.md)
 - [模块讲解](agent/key_parser/模块讲解.md)
 
+## 模块四：中心版本画像与扫描计划（实验）
+
+代码位置：
+
+- `center/`
+- `center/main_center.py`
+
+当前实现：
+
+- 保存 Havoc 0.1–0.7、Sliver 0.0.1–1.0.0-beta 和 AsyncRAT 0.5.8 等版本画像。
+- 根据中心静态分析 facts 匹配版本画像，再按画像选择主机扫描计划。
+- 输出 `center-selection/1` 和 `scan-plan-bundle/1`；版本标签和计划到画像的映射留在中心侧。
+- 当前只有三个固定样本计划：Havoc、Sliver、AsyncRAT；早期 Havoc/Sliver 版本画像没有已验证取钥计划。
+
+状态说明：实验实现。版本识别条件依赖中心平台提供 facts；本分支未实现任意样本的全自动版本特征提取，也未把该模块接入现有 DSH 页面。
+
+详见：
+
+- [模块 README](center/README.md)
+- [模块验证记录](center/VERIFICATION.md)
+- [模块讲解](center/模块讲解.md)
+
+## 模块五：主机通用扫描计划执行器（实验）
+
+代码位置：
+
+- `agent/scan_plan/`
+- `agent/main_scan_plan.py`
+
+当前实现：
+
+- 读取中心下发的 `scan-plan`/`scan-plan-bundle`，按目标选择器校验进程身份，再按引擎和参数只读扫描内存。
+- 支持指针链、KDBM、Go TLS、lsass 5lss 四个引擎。
+- 主机不读取版本画像，不根据 family/version 分支，只回传 `plan_id` 和候选密钥。
+- 引擎核心复用现有 `agent/key_parser/pipeline.py` 的只读实现。
+
+状态说明：实验实现。未接入现有页面，未在真实样本进程上重新做端到端主机取钥验证；固定样本既有验证记录仍以模块三和规则模块为准。
+
+详见：
+
+- [模块 README](agent/scan_plan/README.md)
+- [模块验证记录](agent/scan_plan/VERIFICATION.md)
+- [模块讲解](agent/scan_plan/模块讲解.md)
+
 ## 目录
 
 ```text
@@ -89,8 +137,15 @@ agent/
   payload_rules/            规则数据、静态规则、YARA、验证脚本和文档
   key_parser/               规则驱动的只读内存密钥解析测试实现和文档
   main_key_parser.py        密钥解析测试命令行入口
+  scan_plan/                主机通用 ScanPlan 执行器（实验）
+  main_scan_plan.py         主机 ScanPlan 命令行入口（实验）
   config.py                 配置（包含 HOST_TLS 相关参数）
   requirements.txt          Python 依赖
+center/
+  version_catalog.json      中心版本画像数据（实验）
+  plan_catalog.json         中心扫描计划目录（实验）
+  main_center.py            中心版本匹配/计划选择入口（实验）
+  examples/                 版本识别 facts 示例
 plugins/
   tls_key/                  「TLS 密钥定位」页面插件
   payload_rules/            「载荷逆向规则」页面插件
@@ -114,6 +169,8 @@ plugins/
 - AsyncRAT 静态规则依赖同机 `lsass.exe` 的 5lss 结构和可读权限；LSA Protection 会阻止访问，生产主机组件需要单独处理这一前置条件。AsyncRAT 应用层命令/消息解析、网络特征细化尚未实现。
 - 密钥解析测试页只完成部分解析路径验证，未接入流量解密；页面实际渲染、宿主进程权限、真实 Sliver/AsyncRAT 会话和 Havoc TLS KDBM 会话仍待验证。
 - Havoc 后续命令/返回解析、Sliver 应用层消息解析、网络特征筛选仍未完成。
+- 中心版本画像中的早期版本识别条件依赖中心平台提供 facts，当前尚未用真实样本逐版本核验；这些早期版本也没有已验证的主机取钥计划。
+- 主机 ScanPlan 执行器只做目标校验、引擎执行和候选回传，不做版本判断和流量验证；目前尚未接入页面或在真实样本上完成新执行器的端到端验证。
 - 仓库中的规则和文档包含实验室环境下的样本哈希和测试地址；对外公开前请确认单位、导师和项目的脱敏要求。
 
 ## 不提交的内容

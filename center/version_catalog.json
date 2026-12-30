@@ -1,0 +1,681 @@
+{
+  "schema": "center-version-catalog/1",
+  "profiles": [
+    {
+      "profile_id": "havoc-0.1",
+      "family": "havoc",
+      "version": "0.1",
+      "version_range": null,
+      "codename": "Star Platinum",
+      "variant": {
+        "architectures": [
+          "x64"
+        ]
+      },
+      "support": "version_only",
+      "confidence": "provisional",
+      "plan_ids": [],
+      "evidence": [
+        "https://github.com/HavocFramework/Havoc/blob/main/RELEASE.md",
+        "https://github.com/HavocFramework/Havoc/blob/main/WIKI.MD"
+      ],
+      "detection": {
+        "all": [
+          {
+            "fact": "family",
+            "eq": "havoc"
+          },
+          {
+            "fact": "features",
+            "exists": true
+          },
+          {
+            "fact": "architecture",
+            "eq": "x64"
+          }
+        ],
+        "none": [
+          {
+            "fact": "features",
+            "contains": "host_rotation"
+          }
+        ]
+      }
+    },
+    {
+      "profile_id": "havoc-0.2",
+      "family": "havoc",
+      "version": "0.2",
+      "version_range": null,
+      "codename": "Magician's Red",
+      "variant": {
+        "architectures": [
+          "x64"
+        ]
+      },
+      "support": "version_only",
+      "confidence": "provisional",
+      "plan_ids": [],
+      "evidence": [
+        "https://github.com/HavocFramework/Havoc/blob/main/RELEASE.md",
+        "https://github.com/HavocFramework/Havoc/blob/main/WIKI.MD"
+      ],
+      "detection": {
+        "all": [
+          {
+            "fact": "family",
+            "eq": "havoc"
+          },
+          {
+            "fact": "features",
+            "exists": true
+          },
+          {
+            "fact": "architecture",
+            "eq": "x64"
+          },
+          {
+            "fact": "features",
+            "contains": "host_rotation"
+          }
+        ],
+        "none": [
+          {
+            "fact": "features",
+            "contains": "service_payload"
+          }
+        ]
+      }
+    },
+    {
+      "profile_id": "havoc-0.3",
+      "family": "havoc",
+      "version": "0.3",
+      "version_range": null,
+      "codename": "Hermit Purple",
+      "variant": {
+        "architectures": [
+          "x64"
+        ]
+      },
+      "support": "version_only",
+      "confidence": "provisional",
+      "plan_ids": [],
+      "evidence": [
+        "https://github.com/HavocFramework/Havoc/blob/main/RELEASE.md",
+        "https://github.com/HavocFramework/Havoc/blob/main/WIKI.MD"
+      ],
+      "detection": {
+        "all": [
+          {
+            "fact": "family",
+            "eq": "havoc"
+          },
+          {
+            "fact": "features",
+            "exists": true
+          },
+          {
+            "fact": "architecture",
+            "eq": "x64"
+          },
+          {
+            "fact": "features",
+            "contains": "service_payload"
+          }
+        ],
+        "none": [
+          {
+            "fact": "features",
+            "contains": "transfer_socket"
+          }
+        ]
+      }
+    },
+    {
+      "profile_id": "havoc-0.4",
+      "family": "havoc",
+      "version": "0.4",
+      "version_range": null,
+      "codename": "Silver Chariot",
+      "variant": {
+        "architectures": [
+          "x64"
+        ]
+      },
+      "support": "version_only",
+      "confidence": "provisional",
+      "plan_ids": [],
+      "evidence": [
+        "https://github.com/HavocFramework/Havoc/blob/main/RELEASE.md",
+        "https://github.com/HavocFramework/Havoc/blob/main/WIKI.MD"
+      ],
+      "detection": {
+        "all": [
+          {
+            "fact": "family",
+            "eq": "havoc"
+          },
+          {
+            "fact": "features",
+            "exists": true
+          },
+          {
+            "fact": "architecture",
+            "eq": "x64"
+          },
+          {
+            "fact": "features",
+            "contains": "transfer_socket"
+          }
+        ],
+        "none": [
+          {
+            "fact": "features",
+            "contains": "socks4a"
+          }
+        ]
+      }
+    },
+    {
+      "profile_id": "havoc-0.4.1",
+      "family": "havoc",
+      "version": "0.4.1",
+      "version_range": null,
+      "codename": "The Fool",
+      "variant": {
+        "architectures": [
+          "x64"
+        ]
+      },
+      "support": "version_only",
+      "confidence": "provisional",
+      "plan_ids": [],
+      "evidence": [
+        "https://github.com/HavocFramework/Havoc/blob/main/RELEASE.md",
+        "https://github.com/HavocFramework/Havoc/blob/main/WIKI.MD"
+      ],
+      "detection": {
+        "all": [
+          {
+            "fact": "family",
+            "eq": "havoc"
+          },
+          {
+            "fact": "features",
+            "exists": true
+          },
+          {
+            "fact": "architecture",
+            "eq": "x64"
+          },
+          {
+            "fact": "features",
+            "contains": "socks4a"
+          }
+        ],
+        "none": [
+          {
+            "fact": "features",
+            "contains": "socks5"
+          }
+        ]
+      }
+    },
+    {
+      "profile_id": "havoc-0.5",
+      "family": "havoc",
+      "version": "0.5",
+      "version_range": null,
+      "codename": "Emperor",
+      "variant": {
+        "architectures": [
+          "x64"
+        ]
+      },
+      "support": "version_only",
+      "confidence": "provisional",
+      "plan_ids": [],
+      "evidence": [
+        "https://github.com/HavocFramework/Havoc/blob/main/RELEASE.md",
+        "https://github.com/HavocFramework/Havoc/blob/main/WIKI.MD"
+      ],
+      "detection": {
+        "all": [
+          {
+            "fact": "family",
+            "eq": "havoc"
+          },
+          {
+            "fact": "features",
+            "exists": true
+          },
+          {
+            "fact": "architecture",
+            "eq": "x64"
+          },
+          {
+            "fact": "features",
+            "contains": "socks5"
+          }
+        ],
+        "none": [
+          {
+            "fact": "features",
+            "contains": "indirect_syscall_rewrite"
+          }
+        ]
+      }
+    },
+    {
+      "profile_id": "havoc-0.6",
+      "family": "havoc",
+      "version": "0.6",
+      "version_range": null,
+      "codename": "Hierophant Green",
+      "variant": {
+        "architectures": [
+          "x86",
+          "x64"
+        ]
+      },
+      "support": "version_only",
+      "confidence": "provisional",
+      "plan_ids": [],
+      "evidence": [
+        "https://github.com/HavocFramework/Havoc/blob/main/RELEASE.md",
+        "https://github.com/HavocFramework/Havoc/blob/main/WIKI.MD"
+      ],
+      "detection": {
+        "all": [
+          {
+            "fact": "family",
+            "eq": "havoc"
+          },
+          {
+            "fact": "features",
+            "exists": true
+          },
+          {
+            "fact": "architecture",
+            "in": [
+              "x64",
+              "x86"
+            ]
+          },
+          {
+            "fact": "features",
+            "contains": "indirect_syscall_rewrite"
+          }
+        ],
+        "none": [
+          {
+            "fact": "features",
+            "contains": "sleep_obfuscation_gadget"
+          }
+        ]
+      }
+    },
+    {
+      "profile_id": "havoc-0.7",
+      "family": "havoc",
+      "version": "0.7",
+      "version_range": null,
+      "codename": "Bites the Dust",
+      "variant": {
+        "architectures": [
+          "x86",
+          "x64"
+        ]
+      },
+      "support": "version_only",
+      "confidence": "provisional",
+      "plan_ids": [],
+      "evidence": [
+        "https://github.com/HavocFramework/Havoc/blob/main/RELEASE.md",
+        "https://github.com/HavocFramework/Havoc/blob/main/WIKI.MD"
+      ],
+      "detection": {
+        "all": [
+          {
+            "fact": "family",
+            "eq": "havoc"
+          },
+          {
+            "fact": "features",
+            "exists": true
+          },
+          {
+            "fact": "architecture",
+            "in": [
+              "x64",
+              "x86"
+            ]
+          },
+          {
+            "fact": "features",
+            "contains": "sleep_obfuscation_gadget"
+          }
+        ],
+        "none": []
+      }
+    },
+    {
+      "profile_id": "havoc-fixture-current",
+      "family": "havoc",
+      "version": "unresolved",
+      "version_range": null,
+      "codename": "fixture-current",
+      "variant": {
+        "architectures": [
+          "x64"
+        ]
+      },
+      "support": "plan_available",
+      "confidence": "exact",
+      "plan_ids": [
+        "plan-havoc-fixture-current"
+      ],
+      "evidence": [
+        "agent/payload_rules/havoc_static_rules.json"
+      ],
+      "exact_sha256": [
+        "7406705af7b8a0efb3622bb45df983d7ffc02e4c0589bd1fd732be58b6359cab"
+      ]
+    },
+    {
+      "profile_id": "sliver-0.0.1",
+      "family": "sliver",
+      "version": "0.0.1",
+      "version_range": null,
+      "codename": "alpha-0.0.1",
+      "variant": {
+        "architectures": [
+          "x86",
+          "x64"
+        ]
+      },
+      "support": "version_only",
+      "confidence": "provisional",
+      "plan_ids": [],
+      "evidence": [
+        "https://github.com/BishopFox/sliver/releases/tag/v0.0.1-alpha"
+      ],
+      "detection": {
+        "all": [
+          {
+            "fact": "family",
+            "eq": "sliver"
+          },
+          {
+            "fact": "features",
+            "exists": true
+          }
+        ],
+        "none": [
+          {
+            "fact": "features",
+            "contains": "reconnect"
+          }
+        ]
+      }
+    },
+    {
+      "profile_id": "sliver-0.0.2",
+      "family": "sliver",
+      "version": "0.0.2",
+      "version_range": null,
+      "codename": "alpha-0.0.2",
+      "variant": {
+        "architectures": [
+          "x86",
+          "x64"
+        ]
+      },
+      "support": "version_only",
+      "confidence": "provisional",
+      "plan_ids": [],
+      "evidence": [
+        "https://github.com/BishopFox/sliver/releases/tag/v0.0.2-alpha"
+      ],
+      "detection": {
+        "all": [
+          {
+            "fact": "family",
+            "eq": "sliver"
+          },
+          {
+            "fact": "features",
+            "exists": true
+          },
+          {
+            "fact": "features",
+            "contains": "reconnect"
+          }
+        ],
+        "none": [
+          {
+            "fact": "features",
+            "contains": "gobfuscate"
+          }
+        ]
+      }
+    },
+    {
+      "profile_id": "sliver-0.0.3",
+      "family": "sliver",
+      "version": "0.0.3",
+      "version_range": null,
+      "codename": "alpha-0.0.3",
+      "variant": {
+        "architectures": [
+          "x86",
+          "x64"
+        ]
+      },
+      "support": "version_only",
+      "confidence": "provisional",
+      "plan_ids": [],
+      "evidence": [
+        "https://github.com/BishopFox/sliver/releases/tag/v0.0.3-alpha"
+      ],
+      "detection": {
+        "all": [
+          {
+            "fact": "family",
+            "eq": "sliver"
+          },
+          {
+            "fact": "features",
+            "exists": true
+          },
+          {
+            "fact": "features",
+            "contains": "gobfuscate"
+          }
+        ],
+        "none": [
+          {
+            "fact": "features",
+            "contains": "http_dns_c2"
+          }
+        ]
+      }
+    },
+    {
+      "profile_id": "sliver-0.0.5",
+      "family": "sliver",
+      "version": "0.0.5",
+      "version_range": null,
+      "codename": "alpha-0.0.5",
+      "variant": {
+        "architectures": [
+          "x86",
+          "x64"
+        ]
+      },
+      "support": "version_only",
+      "confidence": "provisional",
+      "plan_ids": [],
+      "evidence": [
+        "https://github.com/BishopFox/sliver/releases/tag/v0.0.5-alpha"
+      ],
+      "detection": {
+        "all": [
+          {
+            "fact": "family",
+            "eq": "sliver"
+          },
+          {
+            "fact": "features",
+            "exists": true
+          },
+          {
+            "fact": "features",
+            "contains": "http_dns_c2"
+          }
+        ],
+        "none": [
+          {
+            "fact": "features",
+            "contains": "staging_egg"
+          }
+        ]
+      }
+    },
+    {
+      "profile_id": "sliver-0.0.6",
+      "family": "sliver",
+      "version": "0.0.6",
+      "version_range": null,
+      "codename": "alpha-0.0.6",
+      "variant": {
+        "architectures": [
+          "x86",
+          "x64"
+        ]
+      },
+      "support": "version_only",
+      "confidence": "provisional",
+      "plan_ids": [],
+      "evidence": [
+        "https://github.com/BishopFox/sliver/releases/tag/v0.0.6-alpha"
+      ],
+      "detection": {
+        "all": [
+          {
+            "fact": "family",
+            "eq": "sliver"
+          },
+          {
+            "fact": "features",
+            "exists": true
+          },
+          {
+            "fact": "features",
+            "contains": "staging_egg"
+          }
+        ],
+        "none": [
+          {
+            "fact": "features",
+            "contains": "grpc_pivots"
+          }
+        ]
+      }
+    },
+    {
+      "profile_id": "sliver-1.0.0-beta",
+      "family": "sliver",
+      "version": "1.0.0-beta",
+      "version_range": null,
+      "codename": "beta-1.0.0",
+      "variant": {
+        "architectures": [
+          "x86",
+          "x64"
+        ]
+      },
+      "support": "version_only",
+      "confidence": "provisional",
+      "plan_ids": [],
+      "evidence": [
+        "https://github.com/BishopFox/sliver/releases/tag/v1.0.0-beta"
+      ],
+      "detection": {
+        "all": [
+          {
+            "fact": "family",
+            "eq": "sliver"
+          },
+          {
+            "fact": "features",
+            "exists": true
+          },
+          {
+            "fact": "features",
+            "contains": "grpc_pivots"
+          }
+        ]
+      }
+    },
+    {
+      "profile_id": "sliver-fixture-current-go1.27.3",
+      "family": "sliver",
+      "version": "unresolved",
+      "version_range": null,
+      "codename": "fixture-current-go1.27.3",
+      "variant": {
+        "architectures": [
+          "x64"
+        ]
+      },
+      "support": "plan_available",
+      "confidence": "exact",
+      "plan_ids": [
+        "plan-sliver-fixture-current"
+      ],
+      "evidence": [
+        "agent/payload_rules/sliver_static_rules.json"
+      ],
+      "exact_sha256": [
+        "850604a9fac78242d1b894a9d2e88c62f7325de2f695a8b45daf93341cb4601c"
+      ]
+    },
+    {
+      "profile_id": "asyncrat-0.5.8",
+      "family": "asyncrat",
+      "version": "0.5.8",
+      "version_range": null,
+      "codename": "AsyncRAT client",
+      "variant": {
+        "architectures": [
+          "x86"
+        ]
+      },
+      "support": "plan_available",
+      "confidence": "provisional",
+      "plan_ids": [
+        "plan-asyncrat-fixture-current"
+      ],
+      "evidence": [
+        "agent/payload_rules/asyncrat_static_rules.json"
+      ],
+      "detection": {
+        "all": [
+          {
+            "fact": "family",
+            "eq": "asyncrat"
+          },
+          {
+            "fact": "dotnet_version",
+            "eq": "0.5.8"
+          }
+        ]
+      },
+      "exact_sha256": [
+        "d5432d4d57574d70b9efd7d59f0a8de7b81b22e3e3e05fbddf43a7952745909f"
+      ]
+    }
+  ]
+}

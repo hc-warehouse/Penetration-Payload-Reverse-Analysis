@@ -1,0 +1,410 @@
+{
+  "schema": "center-plan-catalog/1",
+  "plans": [
+    {
+      "schema": "scan-plan/1",
+      "plan_id": "plan-havoc-fixture-current",
+      "description": "Havoc 固定样本只读取钥计划：应用层 Instance 指针链和 TLS KDBM 扫描。",
+      "targets": [
+        {
+          "role": "payload",
+          "kind": "process",
+          "process_name": "demon1.x64.exe",
+          "allowed_module_sha256": [
+            "7406705af7b8a0efb3622bb45df983d7ffc02e4c0589bd1fd732be58b6359cab"
+          ],
+          "architecture": "x64"
+        }
+      ],
+      "extractors": [
+        {
+          "id": "app-aes-key-iv",
+          "engine": "module_pointer_chain_v1",
+          "target": "payload",
+          "status": "verified_read_only",
+          "params": {
+            "description": "从主模块的 Instance 全局指针读取栈上 INSTANCE，再读取 Config.AES.Key 和 Config.AES.IV 两个指针所指向的 32 字节 Key 与 16 字节 IV。",
+            "steps": [
+              {
+                "op": "read_u64",
+                "address": {
+                  "base": "module",
+                  "rva": 156696
+                },
+                "store": "instance"
+              },
+              {
+                "op": "read_u64",
+                "address": {
+                  "base": "instance",
+                  "offset": 288
+                },
+                "store": "key_pointer"
+              },
+              {
+                "op": "read_bytes",
+                "address": {
+                  "base": "key_pointer",
+                  "offset": 0
+                },
+                "length": 32,
+                "store": "aes_key"
+              },
+              {
+                "op": "read_u64",
+                "address": {
+                  "base": "instance",
+                  "offset": 296
+                },
+                "store": "iv_pointer"
+              },
+              {
+                "op": "read_bytes",
+                "address": {
+                  "base": "iv_pointer",
+                  "offset": 0
+                },
+                "length": 16,
+                "store": "aes_iv"
+              }
+            ],
+            "outputs": {
+              "aes_key": {
+                "length": 32
+              },
+              "aes_iv": {
+                "length": 16
+              }
+            },
+            "static_evidence": [
+              "COFF 符号表：Instance 位于 .data，RVA 0x26418。",
+              "反汇编：PackageTransmitNow、PackageTransmitAll、TransportInit 等处的 AesInit 调用从 Instance + 0x120 读取 Key，从 Instance + 0x128 读取 IV。",
+              "Havoc 源码：DemonMain 将全局 Instance 指向栈上的 INSTANCE；DemonRoutine 不返回，实例生命周期内指针有效。"
+            ],
+            "validation": {
+              "method": "read_only_process_memory",
+              "verified_on": "2026-12-24",
+              "summary": "多次只读内存验证均取得 Key/IV；Key/IV 与同一进程初始元数据包缓冲偏移 20–51、52–67 一致，使用该 Key/IV 的 AES-256-CTR 可解密偏移 68 之后内容并以包头部 AgentID 开始。未使用 Frida、Hook 或注入。",
+              "metadata_package": {
+                "instance_metadata_pointer": {
+                  "base": "instance",
+                  "offset": 0
+                },
+                "steps": [
+                  {
+                    "op": "read_u64",
+                    "address": {
+                      "base": "instance",
+                      "offset": 0
+                    },
+                    "store": "package"
+                  },
+                  {
+                    "op": "read_u64",
+                    "address": {
+                      "base": "package",
+                      "offset": 8
+                    },
+                    "store": "package_buffer"
+                  },
+                  {
+                    "op": "read_u64",
+                    "address": {
+                      "base": "package",
+                      "offset": 16
+                    },
+                    "store": "package_length"
+                  }
+                ],
+                "buffer_key_offset": 20,
+                "buffer_iv_offset": 52,
+                "buffer_ciphertext_offset": 68,
+                "header_agent_id_offset": 8,
+                "agent_id_length": 4
+              }
+            },
+            "error_conditions": [
+              "主模块 SHA-256 不一致。",
+              "Instance 或 Config.AES 指针为空。",
+              "目标内存不可读、地址落在保留页或读取长度不足。",
+              "进程尚未初始化完成，Key/IV 指针仍然为空。"
+            ],
+            "limits": "仅适用于该固定样本的独立 x64 PE 主模块；不同构建、编译参数或加载方式可能改变 RVA 和结构偏移。"
+          }
+        },
+        {
+          "id": "tls-traffic-secret",
+          "engine": "bcrypt_kdbm_scan_v1",
+          "target": "payload",
+          "status": "verified_read_only",
+          "params": {
+            "description": "TLS 1.3 traffic secret 由 Windows Schannel/CNG 在进程内生成，不在 Demon 的静态结构里。主机组件只读进程内存，按 BCRYPT_KEY_DATA_BLOB 结构扫描 KDBM 候选；中心再用捕获的 TLS 记录做 AEAD 验证。",
+            "scan": {
+              "memory_scope": "已通过主模块 SHA-256 校验的 Havoc 进程；可读、已提交的私有内存页",
+              "structure": "BCRYPT_KEY_DATA_BLOB",
+              "magic": "KDBM",
+              "magic_bytes": "4B 44 42 4D",
+              "header_size": 12,
+              "key_data_size_offset": 8,
+              "name_length_offset": 12,
+              "name_length_endianness": "big",
+              "name_encoding": "utf-16le",
+              "key_data_offset": "12 + 4 + name_length",
+              "key_data_size": "key_data_size - 4 - name_length",
+              "accepted_key_sizes": [
+                32,
+                48
+              ]
+            },
+            "candidate_validation": {
+              "owner": "center",
+              "method": "使用候选 traffic secret 对捕获的 TLS 记录做 AEAD 试解密",
+              "scope": "限定在相同主机、已验证 Havoc 进程和时间窗口内的 TLS 会话",
+              "unique_match_required": true,
+              "candidate_handling": "只接受 AEAD 校验通过的候选；未匹配或多个候选时记录失败或冲突，不能直接视为成功。"
+            },
+            "validation": {
+              "method": "read_only_memory_scan_and_passive_tls_capture",
+              "verified_on": "2026-12-24",
+              "summary": "在 Havoc C2 运行的隔离测试中，只读扫描目标进程得到 3 个 KDBM 候选（32 字节，算法名 SHA256）；被动抓取 TLS 1.3 记录后，2 个候选分别通过 server→client 和 client→server 应用记录的 AEAD 验证（cipher suite 0x1301）。第 3 个候选未匹配这组记录。未使用 Frida、Hook 或注入。",
+              "cipher_suite": "0x1301 TLS_AES_128_GCM_SHA256",
+              "kdbm_candidates": 3,
+              "matched_candidates": 2,
+              "matched_directions": [
+                "server_to_client",
+                "client_to_server"
+              ],
+              "record_validation": "使用 TLS 1.3 traffic secret 派生 key/IV，按记录序号校验 AEAD tag；解密明文包含 HTTP/1.1 响应和 POST 请求。"
+            },
+            "status_note": "已验证：只读 KDBM 内存扫描得到的候选由被动 TLS 抓包进行 AEAD 校验；1 个候选未匹配该组记录，可能是握手密钥或当时未使用的密钥。",
+            "limits": "该规则不能在载荷静态数据中直接算出 traffic secret；它依赖目标进程内由 Schannel 保存的 BCRYPT_KEY_DATA_BLOB。当前未采集 client_random，中心采用 AEAD 试解密匹配；后续命令与返回解析仍未完成。"
+          }
+        }
+      ]
+    },
+    {
+      "schema": "scan-plan/1",
+      "plan_id": "plan-sliver-fixture-current",
+      "description": "Sliver 固定样本只读取钥计划：Go crypto/tls.Conn traffic secret 扫描。",
+      "targets": [
+        {
+          "role": "payload",
+          "kind": "process",
+          "process_name": "sliver_https.exe",
+          "allowed_module_sha256": [
+            "850604a9fac78242d1b894a9d2e88c62f7325de2f695a8b45daf93341cb4601c"
+          ],
+          "architecture": "x64"
+        }
+      ],
+      "extractors": [
+        {
+          "id": "tls-traffic-secret",
+          "engine": "go_tls_conn_scan_v1",
+          "target": "payload",
+          "status": "verified_read_only",
+          "params": {
+            "description": "Sliver 使用 Go crypto/tls；每个存续的客户端 tls.Conn 的 in/out 两个 halfConn 各保存一个 trafficSecret 切片。扫描进程内存中符合 Go 1.27.3 tls.Conn 布局的对象，读取两个切片指向的当前应用流量 secret，再由中心用捕获的 TLS 记录做 AEAD 验证。",
+            "structure": {
+              "type": "crypto/tls.Conn",
+              "go_version": "go1.27.3",
+              "conn_size": 896,
+              "fields": {
+                "is_client": {
+                  "offset": 16,
+                  "type": "bool",
+                  "expected": 1
+                },
+                "is_handshake_complete": {
+                  "offset": 40,
+                  "type": "sync/atomic.Bool",
+                  "size": 4,
+                  "expected": 1
+                },
+                "version": {
+                  "offset": 72,
+                  "type": "uint16",
+                  "expected": 772
+                },
+                "cipher_suite": {
+                  "offset": 100,
+                  "type": "uint16",
+                  "allowed": [
+                    4865,
+                    4866,
+                    4867
+                  ]
+                },
+                "in_half_conn": {
+                  "offset": 392,
+                  "type": "crypto/tls.halfConn",
+                  "size": 152
+                },
+                "out_half_conn": {
+                  "offset": 544,
+                  "type": "crypto/tls.halfConn",
+                  "size": 152
+                }
+              },
+              "half_conn": {
+                "size": 152,
+                "traffic_secret": {
+                  "offset": 128,
+                  "type": "slice",
+                  "slice_layout": {
+                    "pointer": 0,
+                    "length": 8,
+                    "capacity": 16
+                  },
+                  "allowed_lengths": [
+                    32,
+                    48
+                  ]
+                }
+              },
+              "absolute_traffic_secret_offsets": {
+                "in": 520,
+                "out": 672
+              }
+            },
+            "scan": {
+              "memory_scope": "已通过主模块 SHA-256 校验的 Sliver 进程；可读、已提交的私有内存页",
+              "method": "查找间距 152 字节、长度分别为 32 或 48 的一对 Go 切片头（in 在 Conn+520，out 在 Conn+672），据此反推 Conn 基址；校验 is_client、is_handshake_complete、version、cipher_suite 字段后读取两个 slice 所指的 traffic secret。",
+              "field_checks": [
+                "is_client == 1",
+                "is_handshake_complete == 1",
+                "version == 0x0304",
+                "cipher_suite in {0x1301, 0x1302, 0x1303}",
+                "两个 trafficSecret 切片长度相同且为 32 或 48，cap >= len，指针可读"
+              ],
+              "candidate_output": "每个匹配 tls.Conn 输出 in、out 两个候选 secret 及 Conn 位置；不依赖 Hook 或调用栈。"
+            },
+            "materials": {
+              "client_to_server": {
+                "source": "out.trafficSecret",
+                "structure_offset": 672,
+                "lengths": [
+                  32,
+                  48
+                ]
+              },
+              "server_to_client": {
+                "source": "in.trafficSecret",
+                "structure_offset": 520,
+                "lengths": [
+                  32,
+                  48
+                ]
+              }
+            },
+            "validation": {
+              "method": "read_only_memory_scan_and_passive_tls_capture",
+              "verified_on": "2026-12-24",
+              "summary": "在 Sliver C2 运行期间只读扫描目标进程，找到 2 个存续的 tls.Conn 对象；每个对象的 in/out 共 4 个 traffic secret 均通过对应 TLS 1.3 抓包记录的 AEAD 验证。ServerHello 显示 cipher suite 0x1301；解密明文包含 HTTP/1.1 POST/GET 请求和 202/204 响应。未使用 Frida、Hook 或注入。",
+              "cipher_suite": "0x1301 TLS_AES_128_GCM_SHA256",
+              "conn_objects": 2,
+              "secret_candidates": 4,
+              "matched_secrets": 4,
+              "matched_directions": [
+                "client_to_server",
+                "server_to_client"
+              ],
+              "capture_note": "共捕获 3 条 TLS 流；2 个存续 tls.Conn 对应的 2 条流和 4 个 secret 全部匹配，另 1 条较早的流在扫描时没有存续 Conn 对象。"
+            },
+            "error_conditions": [
+              "主模块 SHA-256 不一致。",
+              "目标内存不可读、候选 Conn 字段不符合 Go 1.27.3 布局或切片长度不再为 32/48。",
+              "进程退出、TLS 连接已被关闭或 tls.Conn 尚未完成握手。"
+            ],
+            "limits": "只提取当前 tls.Conn 保留的应用流量 secret；handshake traffic secret 不在 tls.Conn 中留存，不再可得。没有 client_random；中心需用捕获记录做 AEAD 匹配。结构偏移与 Go 版本绑定，其他构建需重新分析。"
+          }
+        }
+      ]
+    },
+    {
+      "schema": "scan-plan/1",
+      "plan_id": "plan-asyncrat-fixture-current",
+      "description": "AsyncRAT 固定样本只读取钥计划：校验载荷后只读同机 lsass 5lss 结构。",
+      "targets": [
+        {
+          "role": "payload",
+          "kind": "process",
+          "process_name": "AsyncClient.exe",
+          "allowed_module_sha256": [
+            "d5432d4d57574d70b9efd7d59f0a8de7b81b22e3e3e05fbddf43a7952745909f"
+          ],
+          "architecture": "x86"
+        },
+        {
+          "role": "lsass",
+          "kind": "system_process",
+          "process_name": "lsass.exe",
+          "architecture": "x64"
+        }
+      ],
+      "extractors": [
+        {
+          "id": "schannel-tls10-master-secret",
+          "engine": "lsass_5lss_scan_v1",
+          "target": "lsass",
+          "status": "verified_read_only",
+          "params": {
+            "description": "在通过 AsyncRAT 主模块 SHA-256 校验后，只读同机 lsass.exe 的已提交私有内存，查找标记为 5lss 的 Schannel 主密钥结构。取候选 48 字节主密钥，再由中心使用捕获的 TLS 1.0 Finished 记录做 PRF、AES-CBC 和 HMAC-SHA1 验证。",
+            "target_process": {
+              "name": "lsass.exe",
+              "architecture": "x86_64",
+              "requirement": "与已校验 AsyncRAT 样本身处同一主机；主机组件需要管理员或 SYSTEM 权限并启用 SeDebugPrivilege。",
+              "isolation_note": "Schannel 的密钥隔离使握手中生成的主密钥留在 lsass.exe；AsyncRAT 进程只持有 Schannel 句柄，因此该规则的目标进程不是 AsyncRAT 自身。"
+            },
+            "scan": {
+              "memory_scope": "lsass.exe 中可读、已提交的私有内存页",
+              "magic": "5lss",
+              "magic_bytes": "35 6C 73 73",
+              "structure_size_offset": 0,
+              "structure_size": 80,
+              "version_offset": 8,
+              "allowed_versions": [
+                769
+              ],
+              "master_secret_offset": 28,
+              "master_secret_length": 48,
+              "method": "在私有内存中查找 5lss；检查结构长度和 TLS 版本，读取主密钥候选。候选不直接视为成功。",
+              "candidate_output": "候选结构地址、结构版本、候选主密钥；不输出主密钥明文到日志。",
+              "platform_note": "已在 Windows 11 Build 26300 x64 宿主机验证：lsass 中检测到 13 个 5lss 结构，其中 12 个版本 0x0303、1 个版本 0x0301；TLS 1.0 主密钥结构偏移 0x1c 通过双方 Finished 记录验证。"
+            },
+            "validation": {
+              "method": "read_only_lsass_memory_scan_and_passive_tls10_capture",
+              "verified_on": "2026-12-26",
+              "summary": "2026-12-26 在宿主机 Windows 11 Build 26300 上以管理员身份只读扫描 lsass 完成验证：捕获 1 条 TLS 1.0/C014 会话（192.168.18.1:59093 -> 192.168.18.130:7707）；lsass 中 13 个 5lss 结构（12 个 TLS 1.2 版本 0x0303、1 个 TLS 1.0 版本 0x0301）；按偏移 0x1c 测试主密钥候选，1 个 TLS 1.0 结构通过客户端和服务端 Finished 记录验证。验证时临时关闭了 LSA Protection，未输出主密钥明文。",
+              "cipher_suite": "0xC014 ECDHE-RSA-AES256-SHA",
+              "protocol": "TLS 1.0",
+              "record_validation": "TLS 1.0 PRF(MD5/SHA1)、AES-256-CBC、HMAC-SHA1，双方 Finished 记录验证通过后才接受候选。",
+              "lsass_5lss_structures": 13,
+              "lsass_5lss_versions": {
+                "0x0303": 12,
+                "0x0301": 1
+              },
+              "candidates_tested": 13,
+              "matched_candidates": 1,
+              "matched_structure_version": "0x0301",
+              "matched_master_secret_offset": 28,
+              "validated_directions": [
+                "client_to_server",
+                "server_to_client"
+              ]
+            },
+            "error_conditions": [
+              "AsyncRAT 主模块 SHA-256 不一致。",
+              "未找到 TLS 1.0 / 0xC014 会话，或没有捕获到双方加密记录。",
+              "无法打开 lsass.exe（常见为未提升、Protected Process、Credential Guard 或 SeDebugPrivilege 未启用）。",
+              "lsass 中没有符合长度和 TLS 1.0 版本的 5lss 结构。",
+              "候选主密钥不能同时通过客户端和服务端 Finished 记录验证。",
+              "主机上的 Windows Schannel 构建与当前结构偏移不一致。"
+            ],
+            "limits": "依赖 Windows Schannel 主密钥的内部结构和 lsass.exe 可读权限；不是对任意 AsyncRAT 构建都成立。结构偏移和 lsass 可读性会随 Windows 构建、PPL、Credential Guard 和会话维持情况变化。"
+          }
+        }
+      ]
+    }
+  ]
+}
