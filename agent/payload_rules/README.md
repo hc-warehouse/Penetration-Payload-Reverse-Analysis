@@ -73,7 +73,7 @@ tools\python\python.exe agent\payload_rules\verify_asyncrat_static.py --sample D
 
 ### AsyncRAT 多版本规则位置
 
-当前分支另外为 AsyncRAT 0.5.3、0.5.4H、0.5.6A、0.5.6B、0.5.6D、0.5.7A、0.5.7B、0.5.8 建立了中心画像和主机扫描计划，位于 `center/version_catalog.json` 与 `center/plan_catalog.json`；这不是本文件中的固定样本 `asyncrat_static_rules.json` 的替换。八个版本的配置版本、目标哈希、计划目标和 5lss 引擎参数已做静态验证；现有 YARA 规则对八个样本均命中。真实 lsass 取钥尚未逐版本复验。详见 `center/ASYNC_RAT_VERSION_ANALYSIS.md`。
+当前分支另外为 AsyncRAT 0.5.3、0.5.4H、0.5.6A、0.5.6B、0.5.6D、0.5.7A、0.5.7B、0.5.8 建立了中心画像和主机扫描计划，位于 `center/version_catalog.json` 与 `center/plan_catalog.json`；这不是本文件中的固定样本 `asyncrat_static_rules.json` 的替换。八个版本的配置版本、目标哈希、计划目标和 5lss 引擎参数已做静态验证；现有 YARA 规则对八个样本均命中。重新生成后的 0.5.3 已完成真实动态验证：宿主载荷连接 VM 服务端，捕获 TLS 1.0/0xC014 会话，lsass 中 4 个 `5lss` 里 1 个 TLS 1.0 主密钥通过双方 Finished 验证；主机计划也返回对应 48 字节候选。0.5.4H–0.5.7B 和 0.5.8 本轮尚未逐一动态复验。详见 `center/ASYNC_RAT_VERSION_ANALYSIS.md`。
 
 ## Havoc 两层解密规则流程
 

@@ -414,9 +414,9 @@
         {
           "role": "payload",
           "kind": "process",
-          "process_name": "AsyncRAT-v0.5.3.exe",
+          "process_name": "Client0.5.3.exe",
           "allowed_module_sha256": [
-            "1926ac99596d73ffeed3a1b6f5fa477e9e2682c42b6a5a075772a28bec9245fe"
+            "17d3a36bc37bd5397c45bff39513401a28ba741e980cdf99a6cc8ba3071dbc86"
           ],
           "architecture": "x86"
         },
@@ -461,9 +461,9 @@
         {
           "role": "payload",
           "kind": "process",
-          "process_name": "AsyncRAT-v0.5.4H.exe",
+          "process_name": "Client0.5.4H.exe",
           "allowed_module_sha256": [
-            "7b005e77c4d57e2577f85f5646675d6d8da19c1a30b20507e994cdbe76d8e357"
+            "913450dea0c976dd8c30ba352a16e8697e0b049b05cea61e626d0ce25161f9b9"
           ],
           "architecture": "x86"
         },
@@ -508,9 +508,9 @@
         {
           "role": "payload",
           "kind": "process",
-          "process_name": "AsyncRAT-v0.5.6A.exe",
+          "process_name": "Client0.5.6A.exe",
           "allowed_module_sha256": [
-            "79488251a82fba8b42084e1ecb043c3ea4dabdf1114fe8566c713502a8d58597"
+            "52e43bfa229729d2fea5a9663c4234b00ad530d571bd8b52d2687a13a7e14614"
           ],
           "architecture": "x86"
         },
@@ -555,9 +555,9 @@
         {
           "role": "payload",
           "kind": "process",
-          "process_name": "AsyncRAT-v0.5.6B.exe",
+          "process_name": "Client0.5.6B.exe",
           "allowed_module_sha256": [
-            "8aa82e9bcf76e4ac7860f4752b661d3e0026580b226c8162c162905c77508466"
+            "d42da73196a249ff9eb841978b1755b4d3e788f0de5220028134ad603c87b58e"
           ],
           "architecture": "x86"
         },
@@ -602,9 +602,9 @@
         {
           "role": "payload",
           "kind": "process",
-          "process_name": "AsyncRAT-v0.5.6D.exe",
+          "process_name": "AsyncClient0.5.6D.exe",
           "allowed_module_sha256": [
-            "b199b686398c7d67135057b0feb41c6e1ee05e33293bbf67c02764ec0cd79311"
+            "59c04b8afc21f70c51708a7d2a3e33db5be8839f08775613eae1865a97671430"
           ],
           "architecture": "x86"
         },
@@ -649,9 +649,9 @@
         {
           "role": "payload",
           "kind": "process",
-          "process_name": "AsyncRAT-v0.5.7A.exe",
+          "process_name": "AsyncClient0.5.7A.exe",
           "allowed_module_sha256": [
-            "26282138e39f9dab6d3bc794c0ac1ee9e0c0d08d215ef2d1306624ce15e1ed74"
+            "c8aaa626d88556a44e671fc700fd2b26c04f056a7d9722fa983ffd8b7b81fa96"
           ],
           "architecture": "x86"
         },
@@ -696,9 +696,9 @@
         {
           "role": "payload",
           "kind": "process",
-          "process_name": "AsyncRAT-v0.5.7B.exe",
+          "process_name": "AsyncClient0.5.7B.exe",
           "allowed_module_sha256": [
-            "9acf6e7b8f6fee5f7acd14023bcc5749c4bebeacc53b9a4982ba9192f99e8f8f"
+            "3184254434fc89d2f159079e65977e67b92f2dd7679e7c0a5b7f774ed023fc97"
           ],
           "architecture": "x86"
         },

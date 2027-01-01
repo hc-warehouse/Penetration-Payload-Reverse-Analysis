@@ -110,9 +110,14 @@ def main():
     args = parser.parse_args()
 
     sample_dir = Path(args.samples)
-    sample_paths = sorted(sample_dir.glob('Async*.exe'))
+    sample_paths = []
+    for pattern in ('Async*.exe', 'Client*.exe'):
+        for path in sample_dir.glob(pattern):
+            if path not in sample_paths:
+                sample_paths.append(path)
+    sample_paths.sort()
     if not sample_paths:
-        raise SystemExit('目录中未找到 Async*.exe：' + str(sample_dir))
+        raise SystemExit('目录中未找到 Async*.exe 或 Client*.exe：' + str(sample_dir))
 
     profiles = load_profiles()
     plans = load_plans()
