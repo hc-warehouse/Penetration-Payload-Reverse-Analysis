@@ -71,6 +71,10 @@ tools\python\python.exe agent\payload_rules\verify_asyncrat_static.py --sample D
 - **YARA：** `asyncrat_client_dotnet.yar` 已在固定样本和三个负样本上完成静态匹配。
 - **动态原型：** 现有 `host_tls` 仅支持 x64 的 Schannel/Go TLS 1.3，不是 AsyncRAT TLS 1.0 的最终取钥路径；本轮没有扩展该 Frida 引擎。
 
+### AsyncRAT 多版本规则位置
+
+当前分支另外为 AsyncRAT 0.5.3、0.5.4H、0.5.6A、0.5.6B、0.5.6D、0.5.7A、0.5.7B、0.5.8 建立了中心画像和主机扫描计划，位于 `center/version_catalog.json` 与 `center/plan_catalog.json`；这不是本文件中的固定样本 `asyncrat_static_rules.json` 的替换。八个版本的配置版本、目标哈希、计划目标和 5lss 引擎参数已做静态验证；现有 YARA 规则对八个样本均命中。真实 lsass 取钥尚未逐版本复验。详见 `center/ASYNC_RAT_VERSION_ANALYSIS.md`。
+
 ## Havoc 两层解密规则流程
 
 2026-12-22 用现有 `host_tls` 抓包证据验证到初始元数据明文，流程仍写在 `rules.json` 的「Havoc 完整两层解密流程」：

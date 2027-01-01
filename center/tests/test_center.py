@@ -9,6 +9,7 @@ if str(REPO_ROOT) not in sys.path:
 from center.catalog import load_plans, load_profiles
 from center.detection import detect_profiles, select_profiles_by_id
 from center.planner import select_plans
+from center.probes.asyncrat import config_hosts, config_ports, config_version
 
 HAVOC_SHA = '7406705af7b8a0efb3622bb45df983d7ffc02e4c0589bd1fd732be58b6359cab'
 SLIVER_SHA = '850604a9fac78242d1b894a9d2e88c62f7325de2f695a8b45daf93341cb4601c'
@@ -91,22 +92,46 @@ class CenterCatalogTests(unittest.TestCase):
             })
             self.assertEqual(candidates[0]['version'], version)
 
-    def test_asyncrat_dotnet_detection(self):
-        candidates = detect_profiles(self.profiles, {
-            'family': 'asyncrat',
-            'dotnet_version': '0.5.8',
-        })
-        self.assertEqual([item['profile_id'] for item in candidates], ['asyncrat-0.5.8'])
+    def test_asyncrat_config_version_detection(self):
+        versions = [
+            '0.5.3', '0.5.4H', '0.5.6A', '0.5.6B',
+            '0.5.6D', '0.5.7A', '0.5.7B', '0.5.8',
+        ]
+        for version in versions:
+            with self.subTest(version=version):
+                candidates = detect_profiles(self.profiles, {
+                    'family': 'asyncrat',
+                    'config_version': version,
+                })
+                self.assertEqual([item['profile_id'] for item in candidates], ['asyncrat-' + version])
 
-    def test_plan_selection(self):
-        candidates = detect_profiles(self.profiles, {
-            'family': 'asyncrat',
-            'dotnet_version': '0.5.8',
-        })
-        selection = select_plans(candidates, self.plans, 'test-bundle')
-        self.assertEqual(selection['status'], 'plans_selected')
-        self.assertEqual(selection['plan_profiles']['plan-asyncrat-fixture-current'], ['asyncrat-0.5.8'])
-        self.assertEqual(selection['scan_plan_bundle']['plans'][0]['plan_id'], 'plan-asyncrat-fixture-current')
+    def test_all_asyncrat_versions_select_a_plan(self):
+        versions = [
+            '0.5.3', '0.5.4H', '0.5.6A', '0.5.6B',
+            '0.5.6D', '0.5.7A', '0.5.7B', '0.5.8',
+        ]
+        for version in versions:
+            with self.subTest(version=version):
+                candidates = detect_profiles(self.profiles, {
+                    'family': 'asyncrat',
+                    'config_version': version,
+                })
+                selection = select_plans(candidates, self.plans, 'test-bundle')
+                self.assertEqual(selection['status'], 'plans_selected')
+                self.assertEqual(selection['supported_profiles'], ['asyncrat-' + version])
+                self.assertEqual(selection['scan_plan_bundle']['plans'][0]['extractors'][0]['engine'], 'lsass_5lss_scan_v1')
+
+    def test_asyncrat_config_field_helpers(self):
+        fields = [
+            'false',
+            '23010,23011,23012',
+            '0.5.4H',
+            '127.0.0.1,192.168.18.1',
+            'MIIE8jCCAtqgAwIBAgIQALHkQcV8utMlE49Kf5F8WTANBgkqhkiG9w0BAQ0FADAaMRgwFgYDVQQDDA9Bc3luY1JBVCBTZXJ2ZXIwIBcNMjYxMjMwMDU0NzU5WhgPOTk5OTEyMzEyMzU5NTlaMBoxGDAWBgNVBAMM',
+        ]
+        self.assertEqual(config_version(fields), '0.5.4H')
+        self.assertEqual(config_ports(fields), '23010,23011,23012')
+        self.assertEqual(config_hosts(fields), '127.0.0.1,192.168.18.1')
 
     def test_version_without_plan_is_reported(self):
         candidates = detect_profiles(self.profiles, {

@@ -93,17 +93,19 @@
 
 当前实现：
 
-- 保存 Havoc 0.1–0.7、Sliver 0.0.1–1.0.0-beta 和 AsyncRAT 0.5.8 等版本画像。
+- 保存 Havoc 0.1–0.7、Sliver 0.0.1–1.0.0-beta 和 AsyncRAT 0.5.3–0.5.8 等版本画像。
 - 根据中心静态分析 facts 匹配版本画像，再按画像选择主机扫描计划。
+- AsyncRAT 新增配置版本探针，可从加密配置中恢复 `config_version`；当前已为 0.5.3–0.5.8 八个版本建立目标身份不同的扫描计划。
 - 输出 `center-selection/1` 和 `scan-plan-bundle/1`；版本标签和计划到画像的映射留在中心侧。
-- 当前只有三个固定样本计划：Havoc、Sliver、AsyncRAT；早期 Havoc/Sliver 版本画像没有已验证取钥计划。
+- 当前有 Havoc、Sliver 各一个固定样本计划，以及 AsyncRAT 八个版本的扫描计划；早期 Havoc/Sliver 版本画像没有已验证取钥计划。
 
-状态说明：实验实现。版本识别条件依赖中心平台提供 facts；本分支未实现任意样本的全自动版本特征提取，也未把该模块接入现有 DSH 页面。
+状态说明：实验实现。AsyncRAT 已实现加密配置静态探针，并完成 0.5.3–0.5.8 八个版本的静态规则验证；Havoc/Sliver 仍依赖中心平台提供特征 facts。本分支未把该模块接入现有 DSH 页面，AsyncRAT 各版本的真实 lsass 取钥也尚未在当前非管理员、LSA Protection 开启的环境下重新验证。
 
 详见：
 
 - [模块 README](center/README.md)
 - [模块验证记录](center/VERIFICATION.md)
+- [AsyncRAT 版本静态对比](center/ASYNC_RAT_VERSION_ANALYSIS.md)
 - [模块讲解](center/模块讲解.md)
 
 ## 模块五：主机通用扫描计划执行器（实验）
@@ -164,9 +166,10 @@ plugins/
 ## 当前边界
 
 - 宿主机 TLS 密钥定位仍是动态原型，不能作为最终主机组件取钥方案。
-- Havoc、Sliver、AsyncRAT 的静态取钥规则只对各自的固定样本版本有效；其他构建需要重新静态分析。
+- Havoc/Sliver 的静态取钥规则只对各自的固定样本版本有效；其他构建需要重新静态分析。AsyncRAT 已建立 0.5.3–0.5.8 八个版本计划，均使用同一套 lsass `5lss` 引擎和 TLS 1.0 参数，区别主要是 payload 目标身份和版本映射。
 - Sliver 静态规则只取得当前 `tls.Conn` 保留的应用流量 secret，不包含不再留存的握手 traffic secret。
 - AsyncRAT 静态规则依赖同机 `lsass.exe` 的 5lss 结构和可读权限；LSA Protection 会阻止访问，生产主机组件需要单独处理这一前置条件。AsyncRAT 应用层命令/消息解析、网络特征细化尚未实现。
+- AsyncRAT 0.5.3–0.5.8 已通过配置版本、目标哈希、架构、计划目标、引擎参数和 YARA 静态验证；当前主机非管理员且 LSA Protection=2，未完成每个版本的管理员只读 lsass 会话取钥复验。
 - 密钥解析测试页只完成部分解析路径验证，未接入流量解密；页面实际渲染、宿主进程权限、真实 Sliver/AsyncRAT 会话和 Havoc TLS KDBM 会话仍待验证。
 - Havoc 后续命令/返回解析、Sliver 应用层消息解析、网络特征筛选仍未完成。
 - 中心版本画像中的早期版本识别条件依赖中心平台提供 facts，当前尚未用真实样本逐版本核验；这些早期版本也没有已验证的主机取钥计划。

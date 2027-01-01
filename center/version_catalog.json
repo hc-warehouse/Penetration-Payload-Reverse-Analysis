@@ -643,23 +643,28 @@
       ]
     },
     {
-      "profile_id": "asyncrat-0.5.8",
+      "profile_id": "asyncrat-0.5.3",
       "family": "asyncrat",
-      "version": "0.5.8",
+      "version": "0.5.3",
       "version_range": null,
-      "codename": "AsyncRAT client",
+      "codename": "AsyncRAT",
       "variant": {
         "architectures": [
           "x86"
-        ]
+        ],
+        "configuration_ports": "23010,23011,23012",
+        "configuration_hosts": "127.0.0.1,192.168.18.1"
       },
       "support": "plan_available",
-      "confidence": "provisional",
+      "confidence": "verified_static",
       "plan_ids": [
-        "plan-asyncrat-fixture-current"
+        "plan-asyncrat-0.5.3"
       ],
       "evidence": [
-        "agent/payload_rules/asyncrat_static_rules.json"
+        "https://github.com/NYAN-x-CAT/AsyncRAT-C-Sharp/releases/tag/v0.5.3"
+      ],
+      "exact_sha256": [
+        "1926ac99596d73ffeed3a1b6f5fa477e9e2682c42b6a5a075772a28bec9245fe"
       ],
       "detection": {
         "all": [
@@ -668,14 +673,270 @@
             "eq": "asyncrat"
           },
           {
-            "fact": "dotnet_version",
+            "fact": "config_version",
+            "eq": "0.5.3"
+          }
+        ]
+      }
+    },
+    {
+      "profile_id": "asyncrat-0.5.4H",
+      "family": "asyncrat",
+      "version": "0.5.4H",
+      "version_range": null,
+      "codename": "AsyncRAT",
+      "variant": {
+        "architectures": [
+          "x86"
+        ],
+        "configuration_ports": "23020,23021,23022",
+        "configuration_hosts": "127.0.0.1,192.168.18.1"
+      },
+      "support": "plan_available",
+      "confidence": "verified_static",
+      "plan_ids": [
+        "plan-asyncrat-0.5.4H"
+      ],
+      "evidence": [
+        "https://github.com/NYAN-x-CAT/AsyncRAT-C-Sharp/releases/tag/v0.5.4H"
+      ],
+      "exact_sha256": [
+        "7b005e77c4d57e2577f85f5646675d6d8da19c1a30b20507e994cdbe76d8e357"
+      ],
+      "detection": {
+        "all": [
+          {
+            "fact": "family",
+            "eq": "asyncrat"
+          },
+          {
+            "fact": "config_version",
+            "eq": "0.5.4H"
+          }
+        ]
+      }
+    },
+    {
+      "profile_id": "asyncrat-0.5.6A",
+      "family": "asyncrat",
+      "version": "0.5.6A",
+      "version_range": null,
+      "codename": "AsyncRAT",
+      "variant": {
+        "architectures": [
+          "x86"
+        ],
+        "configuration_ports": "23030,23031,23032",
+        "configuration_hosts": "127.0.0.1,192.168.18.1"
+      },
+      "support": "plan_available",
+      "confidence": "verified_static",
+      "plan_ids": [
+        "plan-asyncrat-0.5.6A"
+      ],
+      "evidence": [
+        "https://github.com/NYAN-x-CAT/AsyncRAT-C-Sharp/releases/tag/v0.5.6A"
+      ],
+      "exact_sha256": [
+        "79488251a82fba8b42084e1ecb043c3ea4dabdf1114fe8566c713502a8d58597"
+      ],
+      "detection": {
+        "all": [
+          {
+            "fact": "family",
+            "eq": "asyncrat"
+          },
+          {
+            "fact": "config_version",
+            "eq": "0.5.6A"
+          }
+        ]
+      }
+    },
+    {
+      "profile_id": "asyncrat-0.5.6B",
+      "family": "asyncrat",
+      "version": "0.5.6B",
+      "version_range": null,
+      "codename": "AsyncRAT",
+      "variant": {
+        "architectures": [
+          "x86"
+        ],
+        "configuration_ports": "23040,23041,23042",
+        "configuration_hosts": "127.0.0.1,192.168.18.1"
+      },
+      "support": "plan_available",
+      "confidence": "verified_static",
+      "plan_ids": [
+        "plan-asyncrat-0.5.6B"
+      ],
+      "evidence": [
+        "https://github.com/NYAN-x-CAT/AsyncRAT-C-Sharp/releases/tag/0.5.6B"
+      ],
+      "exact_sha256": [
+        "8aa82e9bcf76e4ac7860f4752b661d3e0026580b226c8162c162905c77508466"
+      ],
+      "detection": {
+        "all": [
+          {
+            "fact": "family",
+            "eq": "asyncrat"
+          },
+          {
+            "fact": "config_version",
+            "eq": "0.5.6B"
+          }
+        ]
+      }
+    },
+    {
+      "profile_id": "asyncrat-0.5.6D",
+      "family": "asyncrat",
+      "version": "0.5.6D",
+      "version_range": null,
+      "codename": "AsyncRAT",
+      "variant": {
+        "architectures": [
+          "x86"
+        ],
+        "configuration_ports": "23050,23051,23052",
+        "configuration_hosts": "127.0.0.1,192.168.18.1"
+      },
+      "support": "plan_available",
+      "confidence": "verified_static",
+      "plan_ids": [
+        "plan-asyncrat-0.5.6D"
+      ],
+      "evidence": [
+        "https://github.com/NYAN-x-CAT/AsyncRAT-C-Sharp/releases/tag/v0.5.6D"
+      ],
+      "exact_sha256": [
+        "b199b686398c7d67135057b0feb41c6e1ee05e33293bbf67c02764ec0cd79311"
+      ],
+      "detection": {
+        "all": [
+          {
+            "fact": "family",
+            "eq": "asyncrat"
+          },
+          {
+            "fact": "config_version",
+            "eq": "0.5.6D"
+          }
+        ]
+      }
+    },
+    {
+      "profile_id": "asyncrat-0.5.7A",
+      "family": "asyncrat",
+      "version": "0.5.7A",
+      "version_range": null,
+      "codename": "AsyncRAT",
+      "variant": {
+        "architectures": [
+          "x86"
+        ],
+        "configuration_ports": "23060,23061,23062",
+        "configuration_hosts": "127.0.0.1,192.168.18.1"
+      },
+      "support": "plan_available",
+      "confidence": "verified_static",
+      "plan_ids": [
+        "plan-asyncrat-0.5.7A"
+      ],
+      "evidence": [
+        "https://github.com/NYAN-x-CAT/AsyncRAT-C-Sharp/releases/tag/0.5.7A"
+      ],
+      "exact_sha256": [
+        "26282138e39f9dab6d3bc794c0ac1ee9e0c0d08d215ef2d1306624ce15e1ed74"
+      ],
+      "detection": {
+        "all": [
+          {
+            "fact": "family",
+            "eq": "asyncrat"
+          },
+          {
+            "fact": "config_version",
+            "eq": "0.5.7A"
+          }
+        ]
+      }
+    },
+    {
+      "profile_id": "asyncrat-0.5.7B",
+      "family": "asyncrat",
+      "version": "0.5.7B",
+      "version_range": null,
+      "codename": "AsyncRAT",
+      "variant": {
+        "architectures": [
+          "x86"
+        ],
+        "configuration_ports": "23070,23071,23072",
+        "configuration_hosts": "127.0.0.1,192.168.18.1"
+      },
+      "support": "plan_available",
+      "confidence": "verified_static",
+      "plan_ids": [
+        "plan-asyncrat-0.5.7B"
+      ],
+      "evidence": [
+        "https://github.com/NYAN-x-CAT/AsyncRAT-C-Sharp/releases/tag/v0.5.7B"
+      ],
+      "exact_sha256": [
+        "9acf6e7b8f6fee5f7acd14023bcc5749c4bebeacc53b9a4982ba9192f99e8f8f"
+      ],
+      "detection": {
+        "all": [
+          {
+            "fact": "family",
+            "eq": "asyncrat"
+          },
+          {
+            "fact": "config_version",
+            "eq": "0.5.7B"
+          }
+        ]
+      }
+    },
+    {
+      "profile_id": "asyncrat-0.5.8",
+      "family": "asyncrat",
+      "version": "0.5.8",
+      "version_range": null,
+      "codename": "AsyncRAT",
+      "variant": {
+        "architectures": [
+          "x86"
+        ],
+        "configuration_ports": "6606,7707,8808",
+        "configuration_hosts": "127.0.0.1,192.168.18.130"
+      },
+      "support": "plan_available",
+      "confidence": "verified_static",
+      "plan_ids": [
+        "plan-asyncrat-fixture-current"
+      ],
+      "evidence": [
+        "https://github.com/NYAN-x-CAT/AsyncRAT-C-Sharp/releases/tag/v0.5.8"
+      ],
+      "exact_sha256": [
+        "d5432d4d57574d70b9efd7d59f0a8de7b81b22e3e3e05fbddf43a7952745909f"
+      ],
+      "detection": {
+        "all": [
+          {
+            "fact": "family",
+            "eq": "asyncrat"
+          },
+          {
+            "fact": "config_version",
             "eq": "0.5.8"
           }
         ]
-      },
-      "exact_sha256": [
-        "d5432d4d57574d70b9efd7d59f0a8de7b81b22e3e3e05fbddf43a7952745909f"
-      ]
+      }
     }
   ]
 }
