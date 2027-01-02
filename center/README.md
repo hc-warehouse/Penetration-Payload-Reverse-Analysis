@@ -88,7 +88,7 @@ tools\python\python.exe agent\main_scan_plan.py --plan center\examples\havoc.bun
 ## 当前边界
 
 - AsyncRAT 已实现加密配置的静态版本探针，并完成 0.5.3–0.5.8 八个样本的配置版本、画像和计划目标一致性校验。
-- AsyncRAT 的 8 个版本计划共享同一个 `lsass_5lss_scan_v1` 引擎；2027-01-01 已对宿主载荷连接 VM 服务端的 0.5.3 完成真实 TLS 1.0 抓包、lsass 取钥和主机计划执行验证；0.5.4H–0.5.7B 尚待逐一动态验证。
+- AsyncRAT 的 8 个版本计划共享同一个 `lsass_5lss_scan_v1` 引擎；2027-01-01 至 2027-01-02 已对宿主载荷连接 VM 服务端的 0.5.3–0.5.8 全部版本完成真实 TLS 1.0 抓包、lsass 取钥、Finished 验证和主机计划执行验证；重新下载的 0.5.8 样本也验证通过，不需要重新生成。
 - 早期 Havoc/Sliver 版本只有画像和候选识别条件，没有已验证的取钥计划。
 - Havoc/Sliver 固定样本画像当前标记为 `version: unresolved`，不能把固定样本偏移直接套用到其早期版本。
 - 主机只返回候选密钥和位置；TLS/应用层流量验证、版本确认和会话绑定仍由中心完成。
